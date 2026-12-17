@@ -324,7 +324,9 @@ function HomePage() {
                   </Link>
                 </Button>
                 <Button asChild size="sm" variant="outline" className="h-10 bg-background">
-                  <a href={`mailto:${COMPANY.email}`}>
+                  <a
+                    href={`mailto:${COMPANY.email}?subject=${encodeURIComponent("Startup & Entrepreneurial Support Enquiry")}&body=${encodeURIComponent("Hi Nexora Team,\n\nI would like to discuss Startup & Entrepreneurial Guide, Training and Support:\n\nName:\nVenture / Company:\nStage:\nHow we can help:\n")}`}
+                  >
                     <Mail className="size-3.5" aria-hidden="true" /> Email Direct
                   </a>
                 </Button>

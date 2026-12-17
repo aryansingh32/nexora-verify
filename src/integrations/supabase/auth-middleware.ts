@@ -86,6 +86,9 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
             Authorization: `Bearer ${token}`,
           },
         },
+        ...(typeof WebSocket === 'undefined'
+          ? { realtime: { transport: class ServerNoopWebSocket {} as never } }
+          : {}),
         auth: {
           storage: undefined,
           persistSession: false,

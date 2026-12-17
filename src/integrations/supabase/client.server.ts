@@ -65,6 +65,9 @@ function createSupabaseAdminClient() {
     global: {
       fetch: createSupabaseFetch(SUPABASE_SERVICE_ROLE_KEY),
     },
+    ...(typeof WebSocket === 'undefined'
+      ? { realtime: { transport: class ServerNoopWebSocket {} as never } }
+      : {}),
     auth: {
       storage: undefined,
       persistSession: false,
