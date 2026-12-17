@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
@@ -5,6 +6,9 @@ import {
   Cloud,
   Code2,
   Cog,
+  Compass,
+  GraduationCap,
+  Handshake,
   LayoutDashboard,
   Plug,
   ShieldCheck,
@@ -15,6 +19,7 @@ import {
 } from "lucide-react";
 import heroImage from "@/assets/hero-abstract.jpg";
 import { Button } from "@/components/ui/button";
+import { AmbientMesh } from "@/components/site/AmbientMesh";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { CASE_STUDIES, COMPANY, PROCESS, SERVICES, STATS, WHY_US } from "@/lib/company";
 
@@ -41,6 +46,17 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
+
+  const handleHeroPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: -py * 6, ry: px * 6 });
+  };
+
+  const resetHeroTilt = () => setTilt({ rx: 0, ry: 0 });
+
   return (
     <SiteLayout>
       {/* Hero */}
@@ -50,6 +66,7 @@ function HomePage() {
           style={{ backgroundImage: "var(--gradient-halo)" }}
           aria-hidden="true"
         />
+        <AmbientMesh density={44} />
         <div className="container-page relative grid items-center gap-12 py-16 md:py-24 lg:grid-cols-[1.05fr_1fr]">
           <div className="reveal">
             <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-[var(--shadow-xs)]">
@@ -85,8 +102,17 @@ function HomePage() {
             </dl>
           </div>
 
-          <div className="reveal relative">
-            <div className="overflow-hidden rounded-2xl border border-border shadow-[var(--shadow-elevated)]">
+          <div
+            className="reveal relative"
+            onPointerMove={handleHeroPointerMove}
+            onPointerLeave={resetHeroTilt}
+          >
+            <div
+              className="overflow-hidden rounded-2xl border border-border shadow-[var(--shadow-elevated)] transition-transform duration-300 ease-out will-change-transform"
+              style={{
+                transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              }}
+            >
               <img
                 src={heroImage}
                 alt="Abstract visualisation of connected digital systems"
@@ -95,12 +121,18 @@ function HomePage() {
                 className="h-full w-full object-cover"
               />
             </div>
-            <div className="surface-card absolute -bottom-6 left-4 hidden w-64 p-4 sm:block">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Delivery signal
-              </p>
-              <p className="mt-2 text-sm font-medium text-foreground">
-                Two-week increments, working software every sprint.
+            <div className="surface-card absolute -bottom-6 left-4 hidden w-72 border-slate-200/90 bg-card/95 p-4 backdrop-blur-sm sm:block">
+              <div className="flex items-center justify-between">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
+                  // delivery.signal
+                </p>
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-success">
+                  <span className="size-1.5 animate-pulse rounded-full bg-success" aria-hidden="true" />
+                  active
+                </span>
+              </div>
+              <p className="mt-2 font-mono text-xs leading-relaxed text-foreground">
+                sprint: 2w · deploy: continuous · sla: 99.9%
               </p>
             </div>
           </div>
@@ -278,6 +310,90 @@ function HomePage() {
               Talk to Our Team <ArrowRight className="size-4" />
             </Link>
           </Button>
+        </div>
+      </section>
+
+      {/* Startup & Entrepreneurial Guide, Training & Support */}
+      <section
+        className="relative overflow-hidden border-t border-border bg-surface py-20"
+        aria-labelledby="startup-support-heading"
+      >
+        <AmbientMesh density={32} />
+        <div className="container-page relative">
+          <div className="max-w-2xl">
+            <h2
+              id="startup-support-heading"
+              className="text-3xl font-semibold tracking-tight text-foreground md:text-4xl"
+            >
+              Startup &amp; Entrepreneurial Guide, Training and Support
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+              Building a new venture takes more than code. We partner with founders and early-stage
+              teams to shape technical strategy, train operators, and support every stage from first
+              prototype to scale.
+            </p>
+          </div>
+
+          <div className="mt-12 grid gap-6 md:grid-cols-3">
+            <div className="surface-card group p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-elevated)]">
+              <span
+                className="grid size-11 place-items-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
+                aria-hidden="true"
+              >
+                <Compass className="size-5" />
+              </span>
+              <h3 className="mt-5 text-lg font-semibold text-foreground">
+                Venture &amp; Technical Guidance
+              </h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                Practical architecture reviews, MVP scoping, and build-versus-buy decisions so you
+                ship the right product without burning runway.
+              </p>
+            </div>
+
+            <div className="surface-card group p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-elevated)]">
+              <span
+                className="grid size-11 place-items-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
+                aria-hidden="true"
+              >
+                <GraduationCap className="size-5" />
+              </span>
+              <h3 className="mt-5 text-lg font-semibold text-foreground">
+                Founder &amp; Team Training
+              </h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                Hands-on workshops covering modern web systems, cloud operations, security hygiene,
+                and product workflows tailored to your team.
+              </p>
+            </div>
+
+            <div className="surface-card group p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-elevated)]">
+              <span
+                className="grid size-11 place-items-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
+                aria-hidden="true"
+              >
+                <Handshake className="size-5" />
+              </span>
+              <h3 className="mt-5 text-lg font-semibold text-foreground">
+                Ongoing Execution Support
+              </h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                Dedicated advisory, rapid troubleshooting, and iterative engineering support as your
+                customer base and operational needs grow.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-6 py-5 shadow-[var(--shadow-xs)]">
+            <p className="text-sm font-medium text-foreground">
+              Launching a new product or mentoring an early-stage team?
+            </p>
+            <Button asChild size="sm">
+              <Link to="/contact">
+                Request Startup Support <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+          </div>
         </div>
       </section>
     </SiteLayout>

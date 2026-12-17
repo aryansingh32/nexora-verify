@@ -27,5 +27,38 @@ export const submitEnquiry = createServerFn({ method: "POST" })
       message: data.message,
     });
     if (error) throw new Error("We could not record your enquiry. Please try again.");
+
+    const resendKey = process.env.RESEND_API_KEY;
+    if (resendKey) {
+      try {
+        await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${resendKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: process.env.RESEND_FROM_EMAIL || "NexoraVerify <onboarding@resend.dev>",
+            to: ["info.nexoradigitalsolution@gmail.com"],
+            reply_to: data.email,
+            subject: `New Enquiry from ${data.name}${data.service ? ` (${data.service})` : ""}`,
+            text: [
+              `Name: ${data.name}`,
+              `Email: ${data.email}`,
+              `Company: ${data.company || "-"}`,
+              `Phone: ${data.phone || "-"}`,
+              `Service: ${data.service || "-"}`,
+              `Budget: ${data.budget || "-"}`,
+              "",
+              "Message:",
+              data.message,
+            ].join("\n"),
+          }),
+        });
+      } catch (mailError) {
+        console.error("Failed to dispatch enquiry email:", mailError);
+      }
+    }
+
     return { ok: true as const };
   });
