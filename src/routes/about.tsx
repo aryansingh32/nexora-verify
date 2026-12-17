@@ -11,12 +11,6 @@ const VALUES = [
   { icon: Compass, title: "Craft with restraint", body: "A deliberately clear stack, rigorously applied, so the system stays maintainable in five years." },
 ];
 
-const LEADERSHIP = [
-  { name: "R. Kulkarni", role: "Director — Delivery", bio: "Eighteen years across enterprise integration and operations platforms. Owns delivery governance and quality standards." },
-  { name: "A. Sharma", role: "Head of Engineering", bio: "Leads architecture and platform engineering, with a focus on reliability, observability and secure defaults." },
-  { name: "P. Iyer", role: "Head of Design", bio: "Research-led product designer specialising in complex operational interfaces and accessible design systems." },
-];
-
 const TIMELINE = [
   { year: "2016", body: "Founded in Noida as a four-person engineering studio serving regional distribution businesses." },
   { year: "2019", body: "Expanded into cloud and integration engineering; first managed-support contracts signed." },
@@ -36,7 +30,7 @@ export const Route = createFileRoute("/about")({
       { property: "og:title", content: "About | Nexora Digital Solutions" },
       {
         property: "og:description",
-        content: "Our story, values, leadership and how we approach engineering partnerships.",
+        content: "Our story, values and how we approach engineering partnerships.",
       },
     ],
   }),
@@ -128,32 +122,7 @@ function AboutPage() {
         </div>
       </section>
 
-      <section className="container-page py-16 sm:py-20" aria-labelledby="team-heading">
-        <h2 id="team-heading" className="text-2xl font-semibold text-foreground sm:text-3xl">
-          Leadership
-        </h2>
-        <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-          Representative leadership profiles shown for illustration.
-        </p>
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
-          {LEADERSHIP.map((p) => (
-            <article key={p.name} className="surface-card p-6">
-              <span
-                className="grid size-12 place-items-center rounded-full font-mono text-sm font-semibold text-primary-foreground"
-                style={{ backgroundImage: "var(--gradient-primary)" }}
-                aria-hidden="true"
-              >
-                {p.name.split(" ").map((w) => w[0]).join("")}
-              </span>
-              <h3 className="mt-4 text-base font-semibold text-foreground">{p.name}</h3>
-              <p className="text-sm font-medium text-primary">{p.role}</p>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{p.bio}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="border-t border-border bg-surface py-16 sm:py-20" aria-labelledby="approach-heading">
+      <section className="py-16 sm:py-20" aria-labelledby="approach-heading">
         <div className="container-page grid gap-12 lg:grid-cols-[0.9fr_1.1fr]">
           <div>
             <h2 id="approach-heading" className="text-2xl font-semibold text-foreground sm:text-3xl">
