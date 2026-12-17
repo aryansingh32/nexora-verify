@@ -231,6 +231,10 @@ export const submitEnquiry = createServerFn({ method: "POST" })
       tryServerAutoEmail(data),
     ]);
 
+    if (!dbSaved && !mailResult.sent) {
+      throw new Error("We could not record your enquiry right now. Please try again.");
+    }
+
     return {
       ok: true,
       dbSaved,

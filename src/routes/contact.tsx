@@ -42,52 +42,8 @@ type FieldErrors = Partial<Record<(typeof FIELDS)[number], string>>;
 interface SubmittedState {
   data: ContactInput;
   autoEmailSent: boolean;
-  dbSaved: boolean;
   mailtoUrl: string;
   gmailUrl: string;
-}
-
-async function tryClientFormSubmit(data: ContactInput): Promise<boolean> {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(COMPANY.email)}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        name: data.name,
-        email: data.email,
-        company: data.company || "-",
-        phone: data.phone || "-",
-        service: data.service || "-",
-        budget: data.budget || "-",
-        message: data.message,
-        _subject: formatEnquirySubject(data),
-        _replyto: data.email,
-        _template: "table",
-        _captcha: "false",
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!res.ok) return false;
-    const json = (await res.json().catch(() => ({}))) as { success?: boolean | string };
-    return json.success === true || json.success === "true";
-  } catch {
-    return false;
-  }
-}
-
-function triggerMailtoClient(mailtoUrl: string) {
-  const link = document.createElement("a");
-  link.href = mailtoUrl;
-  link.style.display = "none";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
 }
 
 function ContactPage() {
@@ -128,43 +84,25 @@ function ContactPage() {
     setErrors({});
     setPending(true);
 
-    let dbSaved = false;
-    let autoEmailSent = false;
-
     try {
       const res = await send({ data: parsed.data });
-      dbSaved = Boolean(res?.dbSaved);
-      autoEmailSent = Boolean(res?.autoEmailSent);
-    } catch (err) {
-      console.warn("[contact] Server enquiry dispatch failed, falling back:", err);
+      const mailtoUrl = buildMailtoUrl(parsed.data, COMPANY.email);
+      const gmailUrl = buildGmailComposeUrl(parsed.data, COMPANY.email);
+
+      setSubmitted({
+        data: parsed.data,
+        autoEmailSent: Boolean(res?.autoEmailSent),
+        mailtoUrl,
+        gmailUrl,
+      });
+      form.reset();
+      setSelectedService("");
+      toast.success("Thank you — your enquiry has been received.");
+    } catch {
+      toast.error("Could not submit right now. Please try again.");
+    } finally {
+      setPending(false);
     }
-
-    // First check auto way: if server had no configured mail provider, check FormSubmit AJAX relay
-    if (!autoEmailSent) {
-      autoEmailSent = await tryClientFormSubmit(parsed.data);
-    }
-
-    const mailtoUrl = buildMailtoUrl(parsed.data, COMPANY.email);
-    const gmailUrl = buildGmailComposeUrl(parsed.data, COMPANY.email);
-
-    if (!autoEmailSent) {
-      // Open user's mail client pre-filled with all enquiry details so they can click Send immediately
-      triggerMailtoClient(mailtoUrl);
-      toast.info(`Mail draft opened for ${COMPANY.email} — click Send in your email app to finish.`);
-    } else {
-      toast.success(`Thank you — your enquiry has been sent to ${COMPANY.email}.`);
-    }
-
-    setSubmitted({
-      data: parsed.data,
-      autoEmailSent,
-      dbSaved,
-      mailtoUrl,
-      gmailUrl,
-    });
-    form.reset();
-    setSelectedService("");
-    setPending(false);
   }
 
   async function copyEnquiryDetails() {
@@ -176,7 +114,7 @@ function ContactPage() {
       toast.success("Enquiry details copied to clipboard.");
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.error("Could not copy automatically. Please select and copy from your email draft.");
+      toast.error("Could not copy automatically.");
     }
   }
 
@@ -184,7 +122,7 @@ function ContactPage() {
     <SiteLayout>
       <PageHero
         title="Tell us what you are building or resolving"
-        lead="Share context on your software project, automation workflow, or startup mentoring needs. Every enquiry routes to our engineering team for a same-day or next-business-day response."
+        lead="Share context on your software project, automation workflow, or startup mentoring needs. Every enquiry routes directly to our team for a same-day or next-business-day response."
       />
 
       <section className="container-page grid gap-10 py-14 sm:py-16 lg:grid-cols-[1.25fr_0.75fr]">
@@ -192,49 +130,40 @@ function ContactPage() {
           {submitted ? (
             <div className="py-6 text-center sm:py-8" role="status">
               <CheckCircle2 className="mx-auto size-11 text-success" aria-hidden="true" />
-              <h2 className="mt-4 text-xl font-semibold text-foreground">
-                {submitted.autoEmailSent
-                  ? "Enquiry sent"
-                  : "Enquiry ready — send via your email app"}
-              </h2>
+              <h2 className="mt-4 text-xl font-semibold text-foreground">Enquiry received</h2>
               <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">
-                {submitted.autoEmailSent ? (
-                  <>
-                    Your enquiry has been dispatched to{" "}
-                    <span className="font-medium text-foreground">{COMPANY.email}</span>. We will
-                    reply within one business day.
-                  </>
-                ) : (
-                  <>
-                    We{submitted.dbSaved ? " saved your enquiry and" : ""} opened a pre-filled
-                    email draft addressed to{" "}
-                    <span className="font-medium text-foreground">{COMPANY.email}</span>. Click
-                    Send in your mail client, or use one of the quick options below:
-                  </>
-                )}
+                Your enquiry has been saved for our delivery team
+                {submitted.autoEmailSent ? ` and emailed to ${COMPANY.email}` : ""}. We will
+                review it and reply within one business day at{" "}
+                <span className="font-medium text-foreground">{submitted.data.email}</span>.
               </p>
 
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                <Button asChild className="h-10">
-                  <a href={submitted.mailtoUrl}>
-                    <Mail className="size-4" aria-hidden="true" />
-                    Open Mail App
-                  </a>
-                </Button>
-                <Button asChild variant="outline" className="h-10">
-                  <a href={submitted.gmailUrl} target="_blank" rel="noopener noreferrer">
-                    <ExternalLink className="size-4" aria-hidden="true" />
-                    Send via Gmail Web
-                  </a>
-                </Button>
-                <Button type="button" variant="outline" className="h-10" onClick={copyEnquiryDetails}>
-                  {copied ? <Check className="size-4 text-success" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-                  {copied ? "Copied" : "Copy Details"}
-                </Button>
+              <div className="mt-6 rounded-xl border border-border bg-surface p-4">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Optional: you can also send a copy directly via email or copy your message below.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
+                  <Button asChild size="sm" variant="outline" className="h-9">
+                    <a href={submitted.mailtoUrl}>
+                      <Mail className="size-3.5" aria-hidden="true" />
+                      Send via Mail App
+                    </a>
+                  </Button>
+                  <Button asChild size="sm" variant="outline" className="h-9">
+                    <a href={submitted.gmailUrl} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                      Send via Gmail Web
+                    </a>
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" className="h-9" onClick={copyEnquiryDetails}>
+                    {copied ? <Check className="size-3.5 text-success" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+                    {copied ? "Copied" : "Copy Details"}
+                  </Button>
+                </div>
               </div>
 
-              <div className="mt-6 border-t border-border pt-5">
-                <Button variant="ghost" size="sm" onClick={() => setSubmitted(null)}>
+              <div className="mt-6">
+                <Button variant="outline" className="h-10" onClick={() => setSubmitted(null)}>
                   Send another enquiry
                 </Button>
               </div>
@@ -347,9 +276,7 @@ function ContactPage() {
                 )}
               </Button>
               <p className="text-xs text-muted-foreground">
-                Enquiries route automatically to{" "}
-                <span className="font-medium text-foreground">{COMPANY.email}</span>, or open a
-                pre-filled email draft in your mail app if manual confirmation is needed.
+                Your enquiry is saved directly for our delivery team; sending via email afterwards is optional.
               </p>
             </form>
           )}

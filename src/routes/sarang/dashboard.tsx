@@ -1,9 +1,9 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getAdminStats } from '@/lib/admin.functions';
 import { 
   Users, Award, CheckCircle2, XCircle, 
-  TrendingUp, Activity, Loader2
+  TrendingUp, Activity, Loader2, Inbox
 } from 'lucide-react';
 import {
   Area, AreaChart, ResponsiveContainer, Tooltip, XAxis, YAxis
@@ -63,6 +63,14 @@ function Dashboard() {
       color: 'text-orange-600',
       bgColor: 'bg-orange-100',
     },
+    {
+      title: 'Enquiries',
+      value: stats.totalEnquiries,
+      icon: Inbox,
+      color: 'text-sky-600',
+      bgColor: 'bg-sky-100',
+      href: '/sarang/enquiries',
+    },
   ];
 
   return (
@@ -73,20 +81,29 @@ function Dashboard() {
       </div>
 
       {/* Stats Row */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {statCards.map((card, i) => (
-          <Card key={i}>
-            <CardContent className="p-6 flex items-center space-x-4">
-              <div className={`p-3 rounded-full ${card.bgColor}`}>
-                <card.icon className={`h-6 w-6 ${card.color}`} />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-500">{card.title}</p>
-                <h3 className="text-2xl font-bold text-gray-900">{card.value}</h3>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+        {statCards.map((card, i) => {
+          const content = (
+            <Card key={i} className={card.href ? 'transition-shadow hover:shadow-md' : undefined}>
+              <CardContent className="p-6 flex items-center space-x-4">
+                <div className={`p-3 rounded-full ${card.bgColor}`}>
+                  <card.icon className={`h-6 w-6 ${card.color}`} />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-500">{card.title}</p>
+                  <h3 className="text-2xl font-bold text-gray-900">{card.value}</h3>
+                </div>
+              </CardContent>
+            </Card>
+          );
+          return card.href ? (
+            <Link key={i} to={card.href} className="block">
+              {content}
+            </Link>
+          ) : (
+            content
+          );
+        })}
       </div>
 
       {/* Charts & Tables Area */}

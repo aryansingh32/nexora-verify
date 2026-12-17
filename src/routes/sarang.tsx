@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Link, useNavigate, useRouter, useMatchRoute, useRouterState } from '@tanstack/react-router';
 import { supabase } from '@/integrations/supabase/client';
 import { useEffect, useState } from 'react';
-import { LayoutDashboard, Users, Award, QrCode, ClipboardList, LogOut, Menu } from 'lucide-react';
+import { LayoutDashboard, Users, Award, QrCode, ClipboardList, Inbox, LogOut, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute('/sarang')({
@@ -67,6 +67,7 @@ function AdminLayout() {
 
   const navItems = [
     { to: '/sarang/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { to: '/sarang/enquiries', icon: Inbox, label: 'Enquiries' },
     { to: '/sarang/users', icon: Users, label: 'Users' },
     { to: '/sarang/certificates', icon: Award, label: 'Certificates' },
     { to: '/sarang/qr', icon: QrCode, label: 'QR Codes' },

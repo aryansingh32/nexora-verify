@@ -176,16 +176,40 @@ export const getVerificationLogs = createServerFn({ method: "POST" })
 
 export const getEnquiries = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((data: unknown) => listSchema.parse(data))
+  .handler(async ({ data, context }) => {
     const m = await import("./admin.server");
     await m.assertAdmin(context.supabase, context.userId);
-    const { data, error } = await context.supabase
+    let query = context.supabase
       .from("contact_submissions")
-      .select("*")
+      .select("*", { count: "exact" });
+    if (data.search) {
+      const s = `%${data.search}%`;
+      query = query.or(
+        `name.ilike.${s},email.ilike.${s},company.ilike.${s},service.ilike.${s},message.ilike.${s}`,
+      );
+    }
+    const from = (data.page - 1) * data.pageSize;
+    const { data: rows, count, error } = await query
       .order("created_at", { ascending: false })
-      .limit(50);
+      .range(from, from + data.pageSize - 1);
     if (error) throw new Error(error.message);
-    return data ?? [];
+    return { rows: rows ?? [], total: count ?? 0 };
+  });
+
+export const deleteEnquiry = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => idSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const m = await import("./admin.server");
+    await m.assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("contact_submissions")
+      .delete()
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    return { ok: true as const };
   });
 
 export const whoAmI = createServerFn({ method: "POST" })
