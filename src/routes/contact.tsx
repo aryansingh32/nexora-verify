@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,10 +17,10 @@ import {
   LogIn,
   Mail,
   MapPin,
-  QrCode,
   Send,
   UserPlus,
 } from "lucide-react";
+import { CourseBranchFields } from "@/components/site/CourseBranchFields";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +32,6 @@ import { authenticateOrProvisionClient } from "@/lib/client-auth";
 import { BUDGET_OPTIONS, COMPANY } from "@/lib/company";
 import { contactSchema, submitEnquiry, type ContactInput } from "@/lib/contact.functions";
 import { getSuggestedEmailCorrection } from "@/lib/email-validation";
-import { formatInr } from "@/lib/enquiry-status";
 import {
   buildGmailComposeUrl,
   buildMailtoUrl,
@@ -74,7 +73,9 @@ export const Route = createFileRoute("/contact")({
 });
 
 const FIELDS = ["name", "company", "email", "phone", "service", "budget", "message"] as const;
-type FieldErrors = Partial<Record<(typeof FIELDS)[number] | "password", string>>;
+type FieldErrors = Partial<
+  Record<(typeof FIELDS)[number] | "password" | "courseName" | "branchName", string>
+>;
 
 interface SubmittedState {
   enquiryType: "project" | "training";
@@ -117,6 +118,8 @@ function ContactPage() {
   const [selectedService, setSelectedService] = useState(matchedService);
   const [nameInput, setNameInput] = useState("");
   const [emailInput, setEmailInput] = useState("");
+  const [courseName, setCourseName] = useState("");
+  const [branchName, setBranchName] = useState("");
   const [passwordInput, setPasswordInput] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
@@ -144,11 +147,6 @@ function ContactPage() {
     }
   }, [emailInput, nameInput, user]);
 
-  const activeServiceObj = useMemo(
-    () => servicesCatalog.find((s) => s.title === selectedService),
-    [selectedService, servicesCatalog],
-  );
-
   const emailSuggestion = emailInput ? getSuggestedEmailCorrection(emailInput) : null;
 
   function selectEnquiryType(nextType: "project" | "training") {
@@ -168,6 +166,8 @@ function ContactPage() {
     const fd = new FormData(form);
     const raw = {
       enquiryType,
+      courseName: isTraining && isTrainingServiceTitle(selectedService) ? courseName : "",
+      branchName: isTraining && isTrainingServiceTitle(selectedService) ? branchName : "",
       ...Object.fromEntries(FIELDS.map((f) => [f, String(fd.get(f) ?? "")])),
     };
 
@@ -176,9 +176,14 @@ function ContactPage() {
 
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
-        const key = issue.path[0] as (typeof FIELDS)[number];
+        const key = issue.path[0] as keyof FieldErrors;
         if (key && !nextErrors[key]) nextErrors[key] = issue.message;
       }
+    }
+
+    if (enquiryType === "training" && isTrainingServiceTitle(selectedService)) {
+      if (!courseName) nextErrors.courseName = "Select your course / degree.";
+      if (!branchName) nextErrors.branchName = "Select your branch / specialization.";
     }
 
     if (enquiryType === "training" && !user && passwordInput.length < 6) {
@@ -588,24 +593,27 @@ function ContactPage() {
                     </select>
                   </Field>
                 )}
+
+                {isTraining && isTrainingServiceTitle(selectedService) && (
+                  <CourseBranchFields
+                    courseName={courseName}
+                    branchName={branchName}
+                    onCourseChange={setCourseName}
+                    onBranchChange={setBranchName}
+                    courseError={errors.courseName}
+                    branchError={errors.branchName}
+                  />
+                )}
               </div>
 
-              {isTraining &&
-                activeServiceObj &&
-                (activeServiceObj.default_fee_amount ||
-                  activeServiceObj.custom_qr_url ||
-                  activeServiceObj.upi_id) && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs text-foreground">
-                    <QrCode className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span>
-                      <strong>{activeServiceObj.title}</strong> includes{" "}
-                      {activeServiceObj.default_fee_amount && activeServiceObj.default_fee_amount > 0
-                        ? `an active fee of ${formatInr(activeServiceObj.default_fee_amount)}`
-                        : "a configured payment QR"}
-                      . As soon as you submit, the QR payment screen, training progress &amp; advisor chat open inside My Enquiries.
-                    </span>
-                  </div>
-                )}
+              {isTraining && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-[var(--surface)] px-4 py-2.5 text-xs text-muted-foreground">
+                  <span>Enrolling in Startup &amp; Entrepreneurial Guide, Training &amp; Support?</span>
+                  <Link to="/startup-guide" className="font-semibold text-primary hover:underline">
+                    Open dedicated Startup Guide form →
+                  </Link>
+                </div>
+              )}
 
               <Field
                 id="message"

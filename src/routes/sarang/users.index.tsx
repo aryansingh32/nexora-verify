@@ -156,10 +156,28 @@ function UsersPage() {
     );
   };
 
+  const handleToggleStatus = (user: { id: string; status: string }) => {
+    const nextStatus = user.status === "active" ? "inactive" : "active";
+    if (
+      confirm(
+        `Are you sure you want to ${
+          user.status === "active" ? "deactivate" : "activate"
+        } this user?`
+      )
+    ) {
+      statusMut.mutate({ id: user.id, status: nextStatus });
+    }
+  };
+
+  const getStatusBadgeClass = (userStatus: string) =>
+    userStatus === "active"
+      ? "bg-green-100 text-green-700 hover:bg-green-100 border-transparent shadow-none"
+      : "bg-slate-100 text-slate-600 border-transparent shadow-none";
+
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="min-w-0 w-full p-4 sm:p-6 space-y-4 sm:space-y-6 max-w-6xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Users & Holders
           </h1>
@@ -167,22 +185,28 @@ function UsersPage() {
             Manage certificate holders and client accounts.
           </p>
         </div>
-        <Button onClick={handleCreate}>Create User</Button>
+        <Button onClick={handleCreate} className="w-full sm:w-auto h-11 sm:h-9">
+          Create User
+        </Button>
       </div>
 
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200">
-        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-4 justify-between items-center bg-slate-50/50">
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden min-w-0">
+        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-3 sm:gap-4 justify-between sm:items-center bg-slate-50/50">
           <div className="w-full sm:w-72">
             <Input
               placeholder="Search by name, email or org..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="bg-white"
+              aria-label="Search users by name, email, or organization"
+              className="bg-white h-11 sm:h-9"
             />
           </div>
           <div className="w-full sm:w-48">
             <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger className="bg-white">
+              <SelectTrigger
+                aria-label="Filter users by status"
+                className="bg-white h-11 sm:h-9"
+              >
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
@@ -194,7 +218,118 @@ function UsersPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile card list */}
+        <div className="md:hidden divide-y divide-slate-200">
+          {isLoading ? (
+            Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1.5 flex-1">
+                    <Skeleton className="h-5 w-36" />
+                    <Skeleton className="h-4 w-48" />
+                  </div>
+                  <Skeleton className="h-6 w-16 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-40" />
+                <div className="flex gap-2 pt-1">
+                  <Skeleton className="h-11 flex-1 rounded-md" />
+                  <Skeleton className="h-11 flex-1 rounded-md" />
+                  <Skeleton className="h-11 w-11 rounded-md" />
+                </div>
+              </div>
+            ))
+          ) : data?.rows.length === 0 ? (
+            <div className="p-8 text-center text-sm text-slate-500">
+              No users found.
+            </div>
+          ) : (
+            data?.rows.map((user) => (
+              <div key={user.id} className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      to="/sarang/users/$id"
+                      params={{ id: user.id }}
+                      className="block font-semibold text-slate-900 hover:text-primary truncate"
+                    >
+                      {user.name}
+                    </Link>
+                    <p className="text-sm text-slate-600 break-all mt-0.5">
+                      {user.email}
+                    </p>
+                    {user.phone && (
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {user.phone}
+                      </p>
+                    )}
+                  </div>
+                  <Badge
+                    variant={user.status === "active" ? "default" : "secondary"}
+                    className={`shrink-0 ${getStatusBadgeClass(user.status)}`}
+                  >
+                    {user.status}
+                  </Badge>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                  <span>
+                    <span className="text-slate-400">Type:</span>{" "}
+                    {user.holder_type}
+                  </span>
+                  <span className="min-w-0 break-words">
+                    <span className="text-slate-400">Org:</span>{" "}
+                    {user.organization || "—"}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    asChild
+                    className="flex-1 h-11 justify-center"
+                  >
+                    <Link to="/sarang/users/$id" params={{ id: user.id }}>
+                      <Eye className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                      View
+                    </Link>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleEdit(user)}
+                    className="flex-1 h-11 justify-center"
+                  >
+                    <Pencil className="mr-1.5 h-4 w-4" aria-hidden="true" />
+                    Edit
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleToggleStatus(user)}
+                    aria-label={
+                      user.status === "active"
+                        ? `Deactivate ${user.name}`
+                        : `Activate ${user.name}`
+                    }
+                    title={user.status === "active" ? "Deactivate" : "Activate"}
+                    className="h-11 w-11 p-0 shrink-0 justify-center"
+                  >
+                    <Power className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop table */}
+        <div
+          className="hidden md:block overflow-x-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="Users table"
+        >
           <Table>
             <TableHeader className="bg-slate-50">
               <TableRow>
@@ -259,11 +394,7 @@ function UsersPage() {
                         variant={
                           user.status === "active" ? "default" : "secondary"
                         }
-                        className={
-                          user.status === "active"
-                            ? "bg-green-100 text-green-700 hover:bg-green-100 border-transparent shadow-none"
-                            : "bg-slate-100 text-slate-600 border-transparent shadow-none"
-                        }
+                        className={getStatusBadgeClass(user.status)}
                       >
                         {user.status}
                       </Badge>
@@ -273,42 +404,24 @@ function UsersPage() {
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" className="h-8 w-8 p-0">
                             <span className="sr-only">Open menu</span>
-                            <MoreHorizontal className="h-4 w-4" />
+                            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem asChild>
                             <Link to="/sarang/users/$id" params={{ id: user.id }}>
-                              <Eye className="mr-2 h-4 w-4" />
+                              <Eye className="mr-2 h-4 w-4" aria-hidden="true" />
                               View Details
                             </Link>
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => handleEdit(user)}>
-                            <Pencil className="mr-2 h-4 w-4" />
+                            <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
                             Edit
                           </DropdownMenuItem>
                           <DropdownMenuItem
-                            onClick={() => {
-                              if (
-                                confirm(
-                                  `Are you sure you want to ${
-                                    user.status === "active"
-                                      ? "deactivate"
-                                      : "activate"
-                                  } this user?`
-                                )
-                              ) {
-                                statusMut.mutate({
-                                  id: user.id,
-                                  status:
-                                    user.status === "active"
-                                      ? "inactive"
-                                      : "active",
-                                });
-                              }
-                            }}
+                            onClick={() => handleToggleStatus(user)}
                           >
-                            <Power className="mr-2 h-4 w-4" />
+                            <Power className="mr-2 h-4 w-4" aria-hidden="true" />
                             {user.status === "active" ? "Deactivate" : "Activate"}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -332,7 +445,7 @@ function UsersPage() {
       </div>
 
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-[425px] max-h-[90dvh] overflow-y-auto rounded-lg p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>
               {editingHolder?.id ? "Edit User" : "Create User"}
@@ -348,6 +461,7 @@ function UsersPage() {
                   onChange={(e) =>
                     setEditingHolder({ ...editingHolder, name: e.target.value })
                   }
+                  className="h-11 sm:h-9"
                   required
                 />
               </div>
@@ -363,6 +477,7 @@ function UsersPage() {
                       email: e.target.value,
                     })
                   }
+                  className="h-11 sm:h-9"
                   required
                 />
               </div>
@@ -377,6 +492,7 @@ function UsersPage() {
                       phone: e.target.value,
                     })
                   }
+                  className="h-11 sm:h-9"
                 />
               </div>
               <div className="space-y-2">
@@ -390,16 +506,17 @@ function UsersPage() {
                       organization: e.target.value,
                     })
                   }
+                  className="h-11 sm:h-9"
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="photoUrl">Profile Photo</Label>
-                <div className="flex gap-4 items-center">
+                <div className="flex gap-3 sm:gap-4 items-center min-w-0">
                   {editingHolder.photoUrl ? (
-                    <img src={editingHolder.photoUrl} alt="Preview" className="h-10 w-10 rounded-full object-cover border border-slate-200" />
+                    <img src={editingHolder.photoUrl} alt="Preview" className="h-10 w-10 shrink-0 rounded-full object-cover border border-slate-200" />
                   ) : (
                     <div className="h-10 w-10 shrink-0 rounded-full bg-slate-100 flex items-center justify-center border border-slate-200 text-slate-400">
-                      <User className="h-5 w-5" />
+                      <User className="h-5 w-5" aria-hidden="true" />
                     </div>
                   )}
                   <Input
@@ -407,6 +524,7 @@ function UsersPage() {
                     type="file"
                     accept="image/*"
                     onChange={handleFileUpload}
+                    className="min-w-0 flex-1 h-11 sm:h-9 py-2 sm:py-1"
                   />
                 </div>
               </div>
@@ -418,7 +536,7 @@ function UsersPage() {
                     setEditingHolder({ ...editingHolder, holderType: v })
                   }
                 >
-                  <SelectTrigger id="type">
+                  <SelectTrigger id="type" className="h-11 sm:h-9">
                     <SelectValue placeholder="Select type" />
                   </SelectTrigger>
                   <SelectContent>
@@ -436,7 +554,7 @@ function UsersPage() {
                     setEditingHolder({ ...editingHolder, status: v })
                   }
                 >
-                  <SelectTrigger id="status">
+                  <SelectTrigger id="status" className="h-11 sm:h-9">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -445,15 +563,20 @@ function UsersPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <DialogFooter>
+              <DialogFooter className="gap-2 pt-2">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={() => setIsFormOpen(false)}
+                  className="w-full sm:w-auto h-11 sm:h-9"
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={upsertMut.isPending}>
+                <Button
+                  type="submit"
+                  disabled={upsertMut.isPending}
+                  className="w-full sm:w-auto h-11 sm:h-9"
+                >
                   {upsertMut.isPending ? "Saving..." : "Save User"}
                 </Button>
               </DialogFooter>

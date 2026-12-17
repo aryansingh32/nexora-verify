@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowRight, Eye, EyeOff, Lock, Mail, UserCheck } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
@@ -20,11 +20,11 @@ export const Route = createFileRoute("/login")({
   validateSearch: (search) => searchSchema.parse(search),
   head: () => ({
     meta: [
-      { title: `Client Sign In | ${COMPANY.shortName}` },
+      { title: `Sign In | ${COMPANY.shortName}` },
       {
         name: "description",
         content:
-          "Sign in with email and password to track your project enquiries, chat with our advisors, pay fees, and access issued certificates.",
+          "Sign in with email and password to track enquiries, message advisors, submit payment UTRs, and access issued certificates.",
       },
     ],
   }),
@@ -92,46 +92,40 @@ function LoginPage() {
       <main className="flex-1 bg-[var(--surface)] py-12 sm:py-16 lg:py-20">
         <div className="container-page">
           <div className="mx-auto grid max-w-5xl items-start gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-5 lg:pt-4">
+            <div className="lg:col-span-5 lg:pt-3">
               <h1 className="font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                 {mode === "signin" ? "Sign in to My Enquiries" : "Create your client account"}
               </h1>
               <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-                Use your email and password to access enquiry updates, live advisor chat, payment QR codes with UTR verification, and certificates—no email verification step required.
+                Access enquiry review status, submit your photo instructions, complete payment UTR verification once qualified, and message our advisory team directly.
               </p>
 
               <dl className="mt-8 space-y-4 border-t border-border pt-6 text-sm">
-                <div className="flex items-start gap-3">
-                  <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <div>
-                    <dt className="font-semibold text-foreground">Instant email &amp; password access</dt>
-                    <dd className="text-muted-foreground">
-                      Cookie-backed session keeps you signed in across page reloads.
-                    </dd>
-                  </div>
+                <div>
+                  <dt className="font-semibold text-foreground">Email &amp; password access</dt>
+                  <dd className="mt-0.5 text-muted-foreground">
+                    Instant sign-in persisted cleanly across reloads.
+                  </dd>
                 </div>
-                <div className="flex items-start gap-3">
-                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                  <div>
-                    <dt className="font-semibold text-foreground">Automatic account on enquiry</dt>
-                    <dd className="text-muted-foreground">
-                      Submitting an enquiry on the{" "}
-                      <Link to="/contact" className="font-medium text-primary hover:underline">
-                        contact form
-                      </Link>{" "}
-                      provisions your account immediately and opens My Enquiries.
-                    </dd>
-                  </div>
+                <div>
+                  <dt className="font-semibold text-foreground">Startup Guide &amp; Training</dt>
+                  <dd className="mt-0.5 text-muted-foreground">
+                    New applicants can enroll via the{" "}
+                    <Link to="/startup-guide" className="font-medium text-primary hover:underline">
+                      Startup Guide form
+                    </Link>{" "}
+                    to open My Enquiries directly.
+                  </dd>
                 </div>
               </dl>
             </div>
 
             <div className="lg:col-span-7">
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-xs sm:p-8">
+              <div className="rounded-xl border border-border bg-card p-6 sm:p-8">
                 <div
                   role="tablist"
                   aria-label="Account mode"
-                  className="mb-6 grid grid-cols-2 rounded-xl bg-muted p-1"
+                  className="mb-6 grid grid-cols-2 rounded-lg border border-border bg-[var(--surface)] p-1"
                 >
                   <button
                     type="button"
@@ -141,9 +135,9 @@ function LoginPage() {
                       setMode("signin");
                       setError(null);
                     }}
-                    className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold transition-colors ${
+                    className={`min-h-[42px] rounded-md px-4 text-sm font-semibold transition-colors ${
                       mode === "signin"
-                        ? "bg-card text-foreground shadow-xs"
+                        ? "bg-card text-foreground border border-border"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -157,9 +151,9 @@ function LoginPage() {
                       setMode("signup");
                       setError(null);
                     }}
-                    className={`min-h-[44px] rounded-lg px-4 text-sm font-semibold transition-colors ${
+                    className={`min-h-[42px] rounded-md px-4 text-sm font-semibold transition-colors ${
                       mode === "signup"
-                        ? "bg-card text-foreground shadow-xs"
+                        ? "bg-card text-foreground border border-border"
                         : "text-muted-foreground hover:text-foreground"
                     }`}
                   >
@@ -170,7 +164,7 @@ function LoginPage() {
                 {error && (
                   <div
                     role="alert"
-                    className="mb-5 rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
+                    className="mb-5 rounded-lg border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
                   >
                     {error}
                   </div>
@@ -187,7 +181,7 @@ function LoginPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@company.com"
-                      className="h-11"
+                      className="h-11 rounded-lg"
                     />
                   </div>
 
@@ -203,7 +197,7 @@ function LoginPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder={mode === "signin" ? "Enter your password" : "Minimum 6 characters"}
-                        className="h-11 pr-11"
+                        className="h-11 rounded-lg pr-11"
                       />
                       <button
                         type="button"
@@ -220,9 +214,8 @@ function LoginPage() {
                     type="submit"
                     disabled={submitting}
                     size="lg"
-                    className="mt-2 h-11 w-full rounded-full font-semibold"
+                    className="mt-2 h-11 w-full rounded-lg font-semibold"
                   >
-                    <Lock className="mr-2 h-4 w-4" />
                     {submitting
                       ? mode === "signin"
                         ? "Signing in..."
@@ -235,9 +228,9 @@ function LoginPage() {
                 </form>
 
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5 text-sm text-muted-foreground">
-                  <span>Starting a new project or startup enquiry?</span>
-                  <Link to="/contact" className="font-semibold text-primary hover:underline">
-                    Submit an enquiry
+                  <span>Starting a startup or training program?</span>
+                  <Link to="/startup-guide" className="font-semibold text-primary hover:underline">
+                    Open Startup Guide form
                   </Link>
                 </div>
               </div>

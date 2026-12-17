@@ -319,19 +319,20 @@ function HomePage() {
               </p>
               <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
                 <Button asChild size="sm" className="h-10 px-4 font-semibold">
-                  <Link
-                    to="/contact"
-                    search={{ service: "Startup & Entrepreneurial Guide, Training & Support" }}
-                  >
-                    Request Startup Support <ArrowRight className="size-4" aria-hidden="true" />
+                  <Link to="/startup-guide">
+                    Apply for Startup Guide <ArrowRight className="size-4" aria-hidden="true" />
                   </Link>
                 </Button>
                 <Button asChild size="sm" variant="outline" className="h-10 bg-background">
-                  <a
-                    href={`mailto:${COMPANY.email}?subject=${encodeURIComponent("Startup & Entrepreneurial Support Enquiry")}&body=${encodeURIComponent("Hi Nexora Team,\n\nI would like to discuss Startup & Entrepreneurial Guide, Training and Support:\n\nName:\nVenture / Company:\nStage:\nHow we can help:\n")}`}
+                  <Link
+                    to="/contact"
+                    search={{
+                      type: "training",
+                      service: "Startup & Entrepreneurial Guide, Training & Support",
+                    }}
                   >
-                    <Mail className="size-3.5" aria-hidden="true" /> Email Direct
-                  </a>
+                    Ask a Question
+                  </Link>
                 </Button>
                 {!authLoading && user && (
                   <Button asChild size="sm" variant="secondary" className="h-10">

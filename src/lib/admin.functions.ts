@@ -14,6 +14,7 @@ import {
   verifyPaymentSchema,
 } from "./admin.schemas";
 import { COMPANY } from "./company";
+import { FALLBACK_PROGRAM_CATALOG } from "./startup-catalog.functions";
 
 export const getAdminStats = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -268,6 +269,128 @@ export const deleteEnquiry = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+async function resolveEnquiryPaymentOptions(
+  supabase: Parameters<typeof import("./admin.server").assertAdmin>[0],
+  enquiry: {
+    service?: string | null;
+    course_name?: string | null;
+    branch_name?: string | null;
+  },
+) {
+  let globalPayment: {
+    feeAmount: number | null;
+    upiId: string | null;
+    customQrUrl: string | null;
+    paymentNote: string | null;
+  } | null = null;
+
+  try {
+    const { data: gp } = await supabase
+      .from("payment_settings")
+      .select("*")
+      .eq("id", "default")
+      .maybeSingle();
+    if (gp) {
+      globalPayment = {
+        feeAmount: gp.default_fee_amount != null ? Number(gp.default_fee_amount) : null,
+        upiId: gp.upi_id ?? null,
+        customQrUrl: gp.custom_qr_url ?? null,
+        paymentNote: gp.payment_note ?? null,
+      };
+    }
+  } catch {
+    // Table may not exist yet before migration
+  }
+
+  let courseDefault: {
+    sourceLabel: string;
+    feeAmount: number | null;
+    upiId: string | null;
+    customQrUrl: string | null;
+    paymentNote: string | null;
+  } | null = null;
+
+  if (enquiry.course_name && enquiry.branch_name) {
+    try {
+      const { data: cRow } = await supabase
+        .from("program_courses")
+        .select("id, name")
+        .ilike("name", enquiry.course_name)
+        .maybeSingle();
+      if (cRow?.id) {
+        const { data: bRow } = await supabase
+          .from("program_branches")
+          .select("*")
+          .eq("course_id", cRow.id)
+          .ilike("name", enquiry.branch_name)
+          .maybeSingle();
+        if (bRow) {
+          courseDefault = {
+            sourceLabel: `${enquiry.course_name} · ${enquiry.branch_name}`,
+            feeAmount: bRow.fee_amount != null ? Number(bRow.fee_amount) : null,
+            upiId: bRow.upi_id ?? globalPayment?.upiId ?? null,
+            customQrUrl: bRow.custom_qr_url ?? globalPayment?.customQrUrl ?? null,
+            paymentNote: bRow.payment_note ?? `${enquiry.course_name} — ${enquiry.branch_name}`,
+          };
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+
+    if (!courseDefault) {
+      const fbC = FALLBACK_PROGRAM_CATALOG.find(
+        (c) => c.name.toLowerCase() === enquiry.course_name!.toLowerCase(),
+      );
+      const fbB = fbC?.branches.find(
+        (b) => b.name.toLowerCase() === enquiry.branch_name!.toLowerCase(),
+      );
+      if (fbB) {
+        courseDefault = {
+          sourceLabel: `${enquiry.course_name} · ${enquiry.branch_name}`,
+          feeAmount: fbB.fee_amount,
+          upiId: fbB.upi_id ?? globalPayment?.upiId ?? null,
+          customQrUrl: fbB.custom_qr_url ?? globalPayment?.customQrUrl ?? null,
+          paymentNote: `${enquiry.course_name} — ${enquiry.branch_name}`,
+        };
+      }
+    }
+  }
+
+  if (enquiry.service) {
+    try {
+      const { data: sRow } = await supabase
+        .from("services")
+        .select("title, default_fee_amount, upi_id, custom_qr_url, payment_note")
+        .ilike("title", enquiry.service)
+        .maybeSingle();
+      if (sRow) {
+        if (!courseDefault) {
+          courseDefault = {
+            sourceLabel: sRow.title,
+            feeAmount: sRow.default_fee_amount != null ? Number(sRow.default_fee_amount) : null,
+            upiId: sRow.upi_id ?? globalPayment?.upiId ?? null,
+            customQrUrl: sRow.custom_qr_url ?? globalPayment?.customQrUrl ?? null,
+            paymentNote: sRow.payment_note ?? sRow.title,
+          };
+        } else {
+          // Inherit service UPI / QR when branch leaves them blank
+          courseDefault = {
+            ...courseDefault,
+            upiId: courseDefault.upiId ?? sRow.upi_id ?? globalPayment?.upiId ?? null,
+            customQrUrl:
+              courseDefault.customQrUrl ?? sRow.custom_qr_url ?? globalPayment?.customQrUrl ?? null,
+          };
+        }
+      }
+    } catch {
+      // Optional
+    }
+  }
+
+  return { courseDefault, globalPayment };
+}
+
 export const getAdminEnquiryDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => idSchema.parse(data))
@@ -284,11 +407,18 @@ export const getAdminEnquiryDetail = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!enquiry) throw new Error("Enquiry not found.");
 
-    const { data: messages, error: msgError } = await context.supabase
-      .from("enquiry_messages")
-      .select("*")
-      .eq("enquiry_id", data.id)
-      .order("created_at", { ascending: true });
+    const [{ data: messages, error: msgError }, paymentOptions] = await Promise.all([
+      context.supabase
+        .from("enquiry_messages")
+        .select("*")
+        .eq("enquiry_id", data.id)
+        .order("created_at", { ascending: true }),
+      resolveEnquiryPaymentOptions(context.supabase, {
+        service: enquiry.service,
+        course_name: (enquiry as unknown as { course_name?: string | null }).course_name ?? null,
+        branch_name: (enquiry as unknown as { branch_name?: string | null }).branch_name ?? null,
+      }),
+    ]);
 
     const rawCert = (enquiry as unknown as { certificates?: unknown }).certificates;
     const certificate = Array.isArray(rawCert) ? rawCert[0] ?? null : rawCert ?? null;
@@ -300,6 +430,8 @@ export const getAdminEnquiryDetail = createServerFn({ method: "POST" })
       },
       certificate,
       messages: msgError ? [] : (messages ?? []),
+      courseDefault: paymentOptions.courseDefault,
+      globalPayment: paymentOptions.globalPayment,
     };
   });
 
@@ -349,23 +481,88 @@ export const setEnquiryFee = createServerFn({ method: "POST" })
     const m = await import("./admin.server");
     await m.assertAdmin(context.supabase, context.userId);
 
-    const hasCustomQr = Boolean(data.customQrUrl?.trim());
-    const hasUpi = Boolean(data.upiId?.trim() && data.upiId.trim().length >= 3);
-    const hasPayment = data.feeAmount > 0 || hasCustomQr;
+    if (data.mode === "clear") {
+      const { error } = await context.supabase
+        .from("contact_submissions")
+        .update({
+          fee_amount: null,
+          upi_id: null,
+          custom_qr_url: null,
+          payment_note: null,
+          payment_status: "none",
+          status: "in_review",
+          utr_number: null,
+          utr_submitted_at: null,
+          payment_verified_at: null,
+          payment_failure_reason: null,
+        })
+        .eq("id", data.id);
+      if (error) throw new Error(error.message);
 
-    if (hasPayment && !hasUpi && !hasCustomQr) {
+      await context.supabase.from("enquiry_messages").insert({
+        enquiry_id: data.id,
+        sender_id: context.userId,
+        sender_role: "admin",
+        sender_name: "Nexora Verification",
+        body: "Payment requirement cleared; enquiry returned to review.",
+      });
+      return { ok: true as const };
+    }
+
+    let feeAmount = data.feeAmount ?? 0;
+    let upiId = data.upiId?.trim() || "";
+    let customQrUrl = data.customQrUrl?.trim() || "";
+    let paymentNote = data.paymentNote?.trim() || "";
+
+    if (data.mode === "course_default" || data.mode === "global") {
+      const { data: enquiry } = await context.supabase
+        .from("contact_submissions")
+        .select("*")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (!enquiry) throw new Error("Enquiry not found.");
+
+      const opts = await resolveEnquiryPaymentOptions(context.supabase, {
+        service: enquiry.service,
+        course_name: (enquiry as unknown as { course_name?: string | null }).course_name ?? null,
+        branch_name: (enquiry as unknown as { branch_name?: string | null }).branch_name ?? null,
+      });
+
+      const chosen = data.mode === "course_default" ? opts.courseDefault : opts.globalPayment;
+      if (!chosen) {
+        throw new Error(
+          data.mode === "course_default"
+            ? "No course/service default fee or QR is configured yet."
+            : "No global payment QR / fee is configured yet.",
+        );
+      }
+
+      if (!feeAmount && chosen.feeAmount) feeAmount = chosen.feeAmount;
+      if (!upiId && chosen.upiId) upiId = chosen.upiId;
+      if (!customQrUrl && chosen.customQrUrl) customQrUrl = chosen.customQrUrl;
+      if (!paymentNote && chosen.paymentNote) paymentNote = chosen.paymentNote;
+    }
+
+    const hasCustomQr = Boolean(customQrUrl);
+    const hasUpi = upiId.length >= 3;
+    const hasFee = feeAmount > 0;
+
+    if (!hasFee && !hasCustomQr) {
+      throw new Error("Provide a fee amount (> 0) or upload a payment QR image.");
+    }
+    if (!hasUpi && !hasCustomQr) {
       throw new Error("Provide a receiving UPI ID or upload a custom payment QR image.");
     }
 
     const { error } = await context.supabase
       .from("contact_submissions")
       .update({
-        fee_amount: data.feeAmount > 0 ? data.feeAmount : null,
-        upi_id: hasPayment ? (data.upiId?.trim() || null) : null,
-        custom_qr_url: hasPayment ? (data.customQrUrl?.trim() || null) : null,
-        payment_note: data.paymentNote || null,
-        payment_status: hasPayment ? "pending" : "none",
-        status: hasPayment ? "payment_pending" : "in_review",
+        fee_amount: hasFee ? feeAmount : null,
+        upi_id: upiId || null,
+        custom_qr_url: customQrUrl || null,
+        payment_note: paymentNote || null,
+        payment_status: "pending",
+        status: "payment_pending",
         utr_number: null,
         utr_submitted_at: null,
         payment_verified_at: null,
@@ -375,18 +572,15 @@ export const setEnquiryFee = createServerFn({ method: "POST" })
 
     if (error) throw new Error(error.message);
 
-    const amountLabel =
-      data.feeAmount > 0
-        ? `INR ${data.feeAmount.toLocaleString("en-IN")}`
-        : "Custom Payment QR";
+    const amountLabel = hasFee
+      ? `INR ${feeAmount.toLocaleString("en-IN")}`
+      : "Custom Payment QR";
     await context.supabase.from("enquiry_messages").insert({
       enquiry_id: data.id,
       sender_id: context.userId,
       sender_role: "admin",
-      sender_name: "Nexora Billing",
-      body: hasPayment
-        ? `Payment QR enabled (${amountLabel}${hasUpi ? ` · ${data.upiId?.trim()}` : ""}).${data.paymentNote ? ` Note: ${data.paymentNote}.` : ""} Please scan the QR in My Enquiries and submit your UTR number.`
-        : "Service fee cleared; no payment is required for this enquiry.",
+      sender_name: "Nexora Verification",
+      body: `Enquiry verified and qualified for payment (${amountLabel}${hasUpi ? ` · ${upiId}` : ""}).${paymentNote ? ` Note: ${paymentNote}.` : ""} Please scan the QR code in My Enquiries and submit your UTR number.`,
     });
 
     return { ok: true as const };

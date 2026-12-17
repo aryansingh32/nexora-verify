@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute, Link, useSearch } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { format } from "date-fns";
 import QRCode from "qrcode";
 import {
   AlertCircle,
   ArrowLeft,
   Award,
+  Camera,
   CheckCircle2,
   Clock,
   Copy,
@@ -64,7 +65,7 @@ export const Route = createFileRoute("/my-enquiries")({
       {
         name: "description",
         content:
-          "Track enquiry status, message Nexora advisors, complete fee payments with UTR verification, and access issued certificates.",
+          "Track enquiry status, submit photo verification, pay qualified fees via QR & UTR, message advisors, and access issued certificates.",
       },
     ],
   }),
@@ -73,7 +74,7 @@ export const Route = createFileRoute("/my-enquiries")({
 
 const LIFECYCLE_STEPS = [
   { key: "submitted", label: "Submitted" },
-  { key: "review", label: "Advisor Review" },
+  { key: "review", label: "Review" },
   { key: "payment", label: "Payment & UTR" },
   { key: "training", label: "Training" },
   { key: "completed", label: "Certification" },
@@ -104,7 +105,8 @@ function resolveStepIndex(enquiry: ClientEnquiryRecord): number {
 
 function MyEnquiriesPage() {
   const search = useSearch({ from: "/my-enquiries" });
-  const { user, loading: authLoading } = useAuthSession();
+  const navigate = useNavigate();
+  const { user, loading: authLoading, signOut } = useAuthSession();
 
   const [enquiries, setEnquiries] = useState<ClientEnquiryRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(search.id ?? null);
@@ -113,24 +115,27 @@ function MyEnquiriesPage() {
   const [schemaReady, setSchemaReady] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const loadEnquiries = useCallback(async (silent = false) => {
-    if (!silent) setLoadingData(true);
-    setLoadError(null);
-    try {
-      const res = await getMyEnquiries();
-      setSchemaReady(res.schemaReady);
-      setEnquiries(res.enquiries);
-      setSelectedId((prev) => {
-        if (prev && res.enquiries.some((item) => item.id === prev)) return prev;
-        if (search.id && res.enquiries.some((item) => item.id === search.id)) return search.id;
-        return res.enquiries[0]?.id ?? null;
-      });
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : "Could not load your enquiries.");
-    } finally {
-      if (!silent) setLoadingData(false);
-    }
-  }, [search.id]);
+  const loadEnquiries = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoadingData(true);
+      setLoadError(null);
+      try {
+        const res = await getMyEnquiries();
+        setSchemaReady(res.schemaReady);
+        setEnquiries(res.enquiries);
+        setSelectedId((prev) => {
+          if (prev && res.enquiries.some((item) => item.id === prev)) return prev;
+          if (search.id && res.enquiries.some((item) => item.id === search.id)) return search.id;
+          return res.enquiries[0]?.id ?? null;
+        });
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : "Could not load your enquiries.");
+      } finally {
+        if (!silent) setLoadingData(false);
+      }
+    },
+    [search.id],
+  );
 
   useEffect(() => {
     if (!authLoading && user) {
@@ -138,7 +143,6 @@ function MyEnquiriesPage() {
     }
   }, [authLoading, loadEnquiries, user]);
 
-  // Background refresh every 12s while the portal tab is active
   useEffect(() => {
     if (!user) return;
     const id = window.setInterval(() => {
@@ -154,74 +158,81 @@ function MyEnquiriesPage() {
     [enquiries, selectedId],
   );
 
+  const handleSignOut = async () => {
+    await signOut();
+    navigate({ to: "/login", search: { redirect: "/my-enquiries" } });
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
       <SiteHeader />
 
-      <main className="flex-1 bg-[var(--surface)] py-8 sm:py-12">
+      <main className="flex-1 bg-[var(--surface)] py-8 sm:py-10">
         <div className="container-page">
           {authLoading ? (
             <div className="space-y-4">
               <div className="h-9 w-56 animate-pulse rounded-lg bg-slate-200" />
               <div className="grid gap-6 lg:grid-cols-12">
-                <div className="h-80 animate-pulse rounded-2xl bg-white lg:col-span-4" />
-                <div className="h-[520px] animate-pulse rounded-2xl bg-white lg:col-span-8" />
+                <div className="h-72 animate-pulse rounded-xl border border-border bg-card lg:col-span-4" />
+                <div className="h-[520px] animate-pulse rounded-xl border border-border bg-card lg:col-span-8" />
               </div>
             </div>
           ) : !user ? (
-            <div className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-8 text-center shadow-xs sm:p-10">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <Lock className="h-5 w-5" />
-              </div>
-              <h1 className="mt-5 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            <div className="mx-auto max-w-lg rounded-xl border border-border bg-card p-8 text-center sm:p-10">
+              <Lock className="mx-auto h-6 w-6 text-primary" aria-hidden="true" />
+              <h1 className="mt-4 text-2xl font-semibold tracking-tight text-foreground">
                 Client Enquiry Workspace
               </h1>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Sign in with your client account to view enquiry updates, chat directly with our team, scan fee payment QR codes, submit UTR references, and verify your certificate delivery email.
+              <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                Sign in with your email and password to view status updates, complete photo verification, pay qualified program fees, and track certification.
               </p>
-              <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-                <Button asChild size="lg" className="min-h-[44px] rounded-full px-7 font-semibold">
+              <div className="mt-6 flex flex-col justify-center gap-2.5 sm:flex-row">
+                <Button asChild className="h-11 rounded-lg px-6 font-semibold">
                   <Link to="/login" search={{ redirect: "/my-enquiries" }}>
-                    Sign In to Continue
+                    Sign In
                   </Link>
                 </Button>
-                <Button
-                  asChild
-                  variant="outline"
-                  size="lg"
-                  className="min-h-[44px] rounded-full px-7 font-semibold"
-                >
-                  <Link to="/contact">Submit a New Enquiry</Link>
+                <Button asChild variant="outline" className="h-11 rounded-lg px-6 font-semibold">
+                  <Link to="/startup-guide">Apply for Startup Guide</Link>
                 </Button>
               </div>
             </div>
           ) : (
             <div className="space-y-6">
-              <div className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                  <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {/* Architectural Operate Header Bar */}
+              <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-end sm:justify-between">
+                <div className="min-w-0">
+                  <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
                     My Enquiries
                   </h1>
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <p className="mt-1 break-all text-sm text-muted-foreground">
                     Signed in as <span className="font-medium text-foreground">{user.email}</span>
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => loadEnquiries(false)}
                     disabled={loadingData}
-                    className="min-h-[44px] rounded-full px-4"
+                    className="h-10 rounded-lg px-3.5"
                   >
-                    <RefreshCw className={`mr-2 h-4 w-4 ${loadingData ? "animate-spin" : ""}`} />
+                    <RefreshCw className={`mr-1.5 h-4 w-4 ${loadingData ? "animate-spin" : ""}`} />
                     Refresh
                   </Button>
-                  <Button asChild className="min-h-[44px] rounded-full px-5 font-semibold">
-                    <Link to="/contact">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleSignOut}
+                    className="h-10 rounded-lg px-3.5 text-muted-foreground hover:text-foreground"
+                  >
+                    Sign out
+                  </Button>
+                  <Button asChild className="h-10 rounded-lg px-4 font-semibold">
+                    <Link to="/startup-guide">
                       <Plus className="mr-1.5 h-4 w-4" />
-                      New Enquiry
+                      New Enrollment
                     </Link>
                   </Button>
                 </div>
@@ -230,19 +241,16 @@ function MyEnquiriesPage() {
               {!schemaReady && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-amber-300 bg-amber-50 px-5 py-4 text-sm text-amber-900"
+                  className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
                 >
-                  <p className="font-semibold">Database upgrade required for My Enquiries</p>
-                  <p className="mt-1 text-amber-800">
-                    The latest client portal SQL migration (<code className="font-mono">20261217234000_user_enquiries_chat_payment.sql</code>) has not been applied on this database yet.
-                  </p>
+                  Database migration pending. Please try refreshing again in a moment.
                 </div>
               )}
 
               {loadError && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-destructive/30 bg-destructive/5 px-5 py-4 text-sm font-medium text-destructive"
+                  className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive"
                 >
                   {loadError}
                 </div>
@@ -250,34 +258,41 @@ function MyEnquiriesPage() {
 
               {loadingData && enquiries.length === 0 ? (
                 <div className="grid gap-6 lg:grid-cols-12">
-                  <div className="h-72 animate-pulse rounded-2xl bg-card lg:col-span-4" />
-                  <div className="h-[460px] animate-pulse rounded-2xl bg-card lg:col-span-8" />
+                  <div className="h-72 animate-pulse rounded-xl border border-border bg-card lg:col-span-4" />
+                  <div className="h-[460px] animate-pulse rounded-xl border border-border bg-card lg:col-span-8" />
                 </div>
               ) : enquiries.length === 0 ? (
-                <div className="rounded-2xl border border-border bg-card p-8 text-center sm:p-12">
-                  <MessageSquare className="mx-auto h-10 w-10 text-muted-foreground" />
-                  <h2 className="mt-4 font-display text-xl font-semibold text-foreground">
-                    No enquiries linked to this account yet
+                <div className="rounded-xl border border-border bg-card p-8 text-center sm:p-12">
+                  <MessageSquare className="mx-auto h-9 w-9 text-muted-foreground" />
+                  <h2 className="mt-4 text-xl font-semibold text-foreground">
+                    No enquiries linked to this account
                   </h2>
                   <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-                    Once you submit a project, advisory, or startup support enquiry while signed in, status tracking, payment QR codes, and live advisor chat appear here.
+                    Register for the Startup &amp; Entrepreneurial Guide or submit a Training enquiry to manage payments, advisor messages, and certificates here.
                   </p>
-                  <Button asChild size="lg" className="mt-6 min-h-[44px] rounded-full px-7 font-semibold">
-                    <Link to="/contact">Submit Your First Enquiry</Link>
-                  </Button>
+                  <div className="mt-6 flex flex-col justify-center gap-2.5 sm:flex-row">
+                    <Button asChild className="h-11 rounded-lg px-6 font-semibold">
+                      <Link to="/startup-guide">Apply for Startup Guide</Link>
+                    </Button>
+                    <Button asChild variant="outline" className="h-11 rounded-lg px-6 font-semibold">
+                      <Link to="/contact" search={{ type: "training" }}>
+                        Open Contact Form
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 <div className="grid items-start gap-6 lg:grid-cols-12">
-                  {/* Left: Enquiry selector */}
+                  {/* Left Inbox List */}
                   <aside
-                    className={`rounded-2xl border border-border bg-card lg:col-span-4 ${
+                    className={`min-w-0 overflow-hidden rounded-xl border border-border bg-card lg:col-span-4 ${
                       mobileDetailOpen ? "hidden lg:block" : "block"
                     }`}
                   >
-                    <div className="border-b border-border px-5 py-3.5">
-                      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                        Your Submissions ({enquiries.length})
-                      </p>
+                    <div className="border-b border-border bg-[var(--surface)] px-4 py-3">
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        Submissions ({enquiries.length})
+                      </span>
                     </div>
                     <ul className="divide-y divide-border">
                       {enquiries.map((item) => {
@@ -292,32 +307,30 @@ function MyEnquiriesPage() {
                                 setMobileDetailOpen(true);
                                 window.scrollTo({ top: 0, behavior: "smooth" });
                               }}
-                              className={`flex w-full flex-col gap-2 px-5 py-4 text-left transition-colors ${
+                              className={`flex w-full flex-col gap-1.5 px-4 py-3.5 text-left transition-colors ${
                                 selected
-                                  ? "bg-primary/5 ring-1 ring-inset ring-primary/25"
-                                  : "hover:bg-muted/50"
+                                  ? "bg-primary/[0.06]"
+                                  : "hover:bg-[var(--surface)]"
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <span className="line-clamp-1 font-display text-sm font-semibold text-foreground">
-                                  {item.service || "General Enquiry"}
+                                <span className="line-clamp-1 text-sm font-semibold text-foreground">
+                                  {item.course_name
+                                    ? `${item.course_name}${item.branch_name ? ` · ${item.branch_name}` : ""}`
+                                    : item.service || "General Enquiry"}
                                 </span>
                                 <span
-                                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TONE_BADGE_CLASSES[meta.tone]}`}
+                                  className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${TONE_BADGE_CLASSES[meta.tone]}`}
                                 >
                                   {meta.label}
                                 </span>
                               </div>
-                              <p className="line-clamp-2 text-xs text-muted-foreground">
-                                {item.message}
+                              <p className="line-clamp-1 text-xs text-muted-foreground">
+                                {item.service || "Advisory"}
                               </p>
-                              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                              <div className="flex items-center justify-between pt-0.5 font-mono text-[11px] text-muted-foreground">
                                 <span>{format(new Date(item.created_at), "dd MMM yyyy")}</span>
-                                <span className="font-mono">
-                                  {item.fee_amount && item.fee_amount > 0
-                                    ? formatInr(item.fee_amount)
-                                    : `${item.messages.length} msg`}
-                                </span>
+                                <span>{item.messages.length} msg</span>
                               </div>
                             </button>
                           </li>
@@ -326,10 +339,10 @@ function MyEnquiriesPage() {
                     </ul>
                   </aside>
 
-                  {/* Right: Active enquiry detail workspace */}
+                  {/* Right Detail Workspace */}
                   {activeEnquiry && (
                     <section
-                      className={`space-y-6 lg:col-span-8 ${
+                      className={`min-w-0 space-y-5 lg:col-span-8 ${
                         mobileDetailOpen ? "block" : "hidden lg:block"
                       }`}
                     >
@@ -338,9 +351,9 @@ function MyEnquiriesPage() {
                           type="button"
                           variant="outline"
                           onClick={() => setMobileDetailOpen(false)}
-                          className="min-h-[44px] rounded-full px-4"
+                          className="h-10 rounded-lg px-3.5"
                         >
-                          <ArrowLeft className="mr-2 h-4 w-4" />
+                          <ArrowLeft className="mr-1.5 h-4 w-4" />
                           All Enquiries
                         </Button>
                       </div>
@@ -375,12 +388,10 @@ function ActiveEnquiryDetail({
   const paymentMeta = getPaymentStatusMeta(enquiry.payment_status);
   const activeStep = resolveStepIndex(enquiry);
 
-  // Payment QR + UTR state
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [utrInput, setUtrInput] = useState<string>(enquiry.utr_number ?? "");
   const [submittingUtr, setSubmittingUtr] = useState(false);
 
-  // Double-verified certificate email state
   const initialEmail = enquiry.certificate_email || enquiry.email;
   const [certEmail, setCertEmail] = useState<string>(initialEmail);
   const [certEmailConfirm, setCertEmailConfirm] = useState<string>(
@@ -388,17 +399,19 @@ function ActiveEnquiryDetail({
   );
   const [savingEmail, setSavingEmail] = useState(false);
 
-  // Support chat state
   const [chatText, setChatText] = useState("");
   const [sendingMsg, setSendingMsg] = useState(false);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
+  // Payment is strictly locked until an admin qualifies the enquiry (payment_status !== "none").
+  const isPaymentQualified = enquiry.payment_status !== "none";
   const hasCustomQr = Boolean(enquiry.custom_qr_url);
   const hasFee = Boolean(enquiry.fee_amount && enquiry.fee_amount > 0);
-  const hasPayment = Boolean(hasCustomQr || (hasFee && enquiry.upi_id));
+  const hasPayment =
+    isPaymentQualified && Boolean(hasCustomQr || (hasFee && enquiry.upi_id));
 
   const upiUri = useMemo(() => {
-    if (!enquiry.upi_id) return "";
+    if (!isPaymentQualified || !enquiry.upi_id) return "";
     if (enquiry.fee_amount && enquiry.fee_amount > 0) {
       return buildUpiPaymentUri({
         upiId: enquiry.upi_id,
@@ -408,11 +421,18 @@ function ActiveEnquiryDetail({
       });
     }
     return `upi://pay?pa=${encodeURIComponent(enquiry.upi_id.trim())}&pn=${encodeURIComponent("Nexora Digital Solutions")}&cu=INR`;
-  }, [enquiry.fee_amount, enquiry.id, enquiry.payment_note, enquiry.service, enquiry.upi_id]);
+  }, [
+    enquiry.fee_amount,
+    enquiry.id,
+    enquiry.payment_note,
+    enquiry.service,
+    enquiry.upi_id,
+    isPaymentQualified,
+  ]);
 
   useEffect(() => {
     let mounted = true;
-    if (hasCustomQr || !upiUri) {
+    if (!isPaymentQualified || hasCustomQr || !upiUri) {
       setQrDataUrl("");
       return;
     }
@@ -430,7 +450,7 @@ function ActiveEnquiryDetail({
     return () => {
       mounted = false;
     };
-  }, [upiUri]);
+  }, [hasCustomQr, isPaymentQualified, upiUri]);
 
   useEffect(() => {
     setUtrInput(enquiry.utr_number ?? "");
@@ -447,6 +467,25 @@ function ActiveEnquiryDetail({
   }, [enquiry.messages.length]);
 
   const emailSuggestion = useMemo(() => getSuggestedEmailCorrection(certEmail), [certEmail]);
+
+  const photoMailSubject = encodeURIComponent(
+    `Passport Photo Verification — ${enquiry.name} (${enquiry.course_name || enquiry.service || "Startup Guide"})`,
+  );
+  const photoMailBody = encodeURIComponent(
+    [
+      "Hello Nexora Team,",
+      "",
+      "Please find attached my passport-size photograph for my enquiry verification.",
+      "",
+      `Name: ${enquiry.name}`,
+      `Email: ${enquiry.email}`,
+      ...(enquiry.course_name ? [`Course: ${enquiry.course_name}`] : []),
+      ...(enquiry.branch_name ? [`Branch: ${enquiry.branch_name}`] : []),
+      `Service: ${enquiry.service || "General Enquiry"}`,
+      `Reference ID: ${enquiry.id.slice(0, 8).toUpperCase()}`,
+    ].join("\n"),
+  );
+  const photoMailtoHref = `mailto:${COMPANY.email}?subject=${photoMailSubject}&body=${photoMailBody}`;
 
   async function handleCopy(text: string, label: string) {
     try {
@@ -467,7 +506,7 @@ function ActiveEnquiryDetail({
     setSubmittingUtr(true);
     try {
       await submitEnquiryUtr({ data: { enquiryId: enquiry.id, utrNumber: cleaned } });
-      toast.success("UTR submitted for admin verification.");
+      toast.success("UTR submitted for verification.");
       await onUpdated();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not submit UTR.");
@@ -480,7 +519,7 @@ function ActiveEnquiryDetail({
     e.preventDefault();
     const check = validateDoubleVerifiedEmail(certEmail, certEmailConfirm);
     if (!check.ok) {
-      toast.error(check.error || "Please verify your email entries.");
+      toast.error(check.error || "Please check your email entries.");
       return;
     }
     setSavingEmail(true);
@@ -492,7 +531,7 @@ function ActiveEnquiryDetail({
           confirmEmail: certEmailConfirm,
         },
       });
-      toast.success("Certificate delivery email double-verified and saved.");
+      toast.success("Certificate delivery email verified and saved.");
       await onUpdated();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not save email.");
@@ -518,25 +557,31 @@ function ActiveEnquiryDetail({
   }
 
   return (
-    <div className="space-y-6">
-      {/* 1. Overview & Status Progress */}
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-xs sm:p-7">
+    <div className="space-y-5">
+      {/* 1. Submission Overview & Status Rail */}
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="font-display text-xl font-bold text-foreground sm:text-2xl">
+            <h2 className="text-lg font-semibold text-foreground sm:text-xl">
               {enquiry.service || "General Enquiry"}
             </h2>
+            {enquiry.course_name && (
+              <p className="mt-1 text-sm font-medium text-foreground">
+                {enquiry.course_name}
+                {enquiry.branch_name ? ` — ${enquiry.branch_name}` : ""}
+              </p>
+            )}
             <p className="mt-1 text-sm text-muted-foreground">{statusMeta.description}</p>
           </div>
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${TONE_BADGE_CLASSES[statusMeta.tone]}`}
+            className={`inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-semibold ${TONE_BADGE_CLASSES[statusMeta.tone]}`}
           >
             {statusMeta.label}
           </span>
         </div>
 
-        {/* 5-step milestone rail: Submitted -> Review -> Payment -> Training -> Certification */}
-        <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {/* 5-step milestone rail */}
+        <ol className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
           {LIFECYCLE_STEPS.map((step, index) => {
             const reached = index <= activeStep;
             const current = index === activeStep;
@@ -544,19 +589,19 @@ function ActiveEnquiryDetail({
             return (
               <li
                 key={step.key}
-                className={`rounded-xl border px-3.5 py-3 transition-colors ${
+                className={`rounded-lg border px-3 py-2.5 transition-colors ${
                   isLast ? "col-span-2 sm:col-span-1" : ""
                 } ${
                   current
-                    ? "border-primary bg-primary/5"
+                    ? "border-primary bg-primary/[0.06]"
                     : reached
                       ? "border-emerald-200 bg-emerald-50/70"
-                      : "border-border bg-muted/40"
+                      : "border-border bg-[var(--surface)]"
                 }`}
               >
                 <div className="flex items-center gap-2 text-xs font-semibold">
                   <span
-                    className={`flex h-5 w-5 items-center justify-center rounded-full font-mono text-[11px] ${
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono text-[11px] tabular-nums ${
                       current
                         ? "bg-primary text-primary-foreground"
                         : reached
@@ -575,57 +620,97 @@ function ActiveEnquiryDetail({
           })}
         </ol>
 
-        <dl className="mt-6 grid gap-4 border-t border-border pt-5 text-sm sm:grid-cols-3">
+        <dl className="mt-5 grid gap-4 border-t border-border pt-4 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-xs font-medium text-muted-foreground">Submitted</dt>
-            <dd className="mt-0.5 font-medium text-foreground">
+            <dd className="mt-0.5 font-mono text-xs font-medium text-foreground">
               {format(new Date(enquiry.created_at), "dd MMM yyyy, hh:mm a")}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-medium text-muted-foreground">Organization / Startup</dt>
+            <dt className="text-xs font-medium text-muted-foreground">Organization / College</dt>
             <dd className="mt-0.5 font-medium text-foreground">{enquiry.company || "Individual"}</dd>
           </div>
           <div>
-            <dt className="text-xs font-medium text-muted-foreground">Budget / Scope</dt>
-            <dd className="mt-0.5 font-medium text-foreground">{enquiry.budget || "Open / To Discuss"}</dd>
+            <dt className="text-xs font-medium text-muted-foreground">Reference ID</dt>
+            <dd className="mt-0.5 font-mono text-xs font-medium text-foreground">
+              {enquiry.id.slice(0, 8).toUpperCase()}
+            </dd>
           </div>
         </dl>
 
-        <div className="mt-4 rounded-xl bg-muted/50 px-4 py-3 text-sm leading-relaxed text-foreground">
+        <p className="mt-4 border-t border-border pt-4 text-sm leading-relaxed text-foreground">
           {enquiry.message}
-        </div>
-      </div>
+        </p>
+      </section>
 
-      {/* 2. Fee Payment QR & UTR Verification */}
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-xs sm:p-7">
+      {/* 2. Verification & Payment Section (QR & fee hidden until admin qualifies enquiry) */}
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <QrCode className="h-5 w-5 text-primary" />
-            <h3 className="font-display text-lg font-bold text-foreground">
-              Service Fee & Payment Verification
+          <div className="flex items-center gap-2">
+            {!hasPayment ? (
+              <Camera className="h-4 w-4 text-primary" aria-hidden="true" />
+            ) : (
+              <QrCode className="h-4 w-4 text-primary" aria-hidden="true" />
+            )}
+            <h3 className="text-base font-semibold text-foreground">
+              {!hasPayment ? "Photo Submission & Verification Status" : "Fee Payment & UTR Verification"}
             </h3>
           </div>
           <span
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TONE_BADGE_CLASSES[paymentMeta.tone]}`}
+            className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${TONE_BADGE_CLASSES[paymentMeta.tone]}`}
           >
-            {paymentMeta.label}
+            {!isPaymentQualified ? "Pending Verification" : paymentMeta.label}
           </span>
         </div>
 
         {!hasPayment ? (
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            No payment fee has been requested for this enquiry yet. If your selected training, startup mentorship, or engineering milestone carries a fee, our admin team will enable the UPI payment QR code right here.
-          </p>
+          <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/70 p-4 text-sm">
+            <p className="font-semibold text-amber-950">
+              Your status is currently pending review
+            </p>
+            <p className="mt-1.5 leading-relaxed text-amber-900">
+              Please send your recent photograph to our official email address (
+              <a
+                href={photoMailtoHref}
+                className="break-all font-mono font-semibold underline hover:text-amber-950"
+              >
+                {COMPANY.email}
+              </a>
+              ) with your reference ID <code className="font-mono font-semibold">{enquiry.id.slice(0, 8).toUpperCase()}</code>, and recheck this page in a few minutes to a few hours. Once your details are verified, your payment QR code will unlock here.
+            </p>
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5">
+              <Button asChild size="sm" className="min-h-[44px] w-full rounded-lg px-4 font-semibold sm:h-10 sm:min-h-0 sm:w-auto">
+                <a href={photoMailtoHref}>
+                  <Mail className="mr-1.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  Send Photo via Email
+                </a>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleCopy(COMPANY.email, "Official Email")}
+                className="min-h-[44px] w-full rounded-lg bg-white px-3.5 font-medium sm:h-10 sm:min-h-0 sm:w-auto"
+              >
+                <Copy className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Copy Email Address
+              </Button>
+            </div>
+          </div>
         ) : enquiry.payment_status === "verified" ? (
-          <div className="mt-4 flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+          <div className="mt-4 flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
               <div>
                 <p className="font-semibold">Payment Verified</p>
                 <p className="mt-0.5 text-emerald-800">
-                  Amount: <strong className="font-mono">{formatInr(enquiry.fee_amount)}</strong> · UTR:{" "}
-                  <strong className="font-mono">{enquiry.utr_number}</strong>
+                  {hasFee && (
+                    <>
+                      Amount: <strong className="font-mono">{formatInr(enquiry.fee_amount)}</strong> ·{" "}
+                    </>
+                  )}
+                  UTR: <strong className="font-mono">{enquiry.utr_number}</strong>
                 </p>
               </div>
             </div>
@@ -636,13 +721,13 @@ function ActiveEnquiryDetail({
             )}
           </div>
         ) : (
-          <div className="mt-5 space-y-5">
+          <div className="mt-4 space-y-4">
             {enquiry.payment_status === "failed" && enquiry.payment_failure_reason && (
               <div
                 role="alert"
-                className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+                className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
               >
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">Payment verification failed</p>
                   <p className="mt-0.5">{enquiry.payment_failure_reason}</p>
@@ -651,43 +736,43 @@ function ActiveEnquiryDetail({
             )}
 
             {enquiry.payment_status === "utr_submitted" && (
-              <div className="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
-                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+              <div className="flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">
                     UTR <span className="font-mono">{enquiry.utr_number}</span> submitted
                   </p>
                   <p className="mt-0.5 text-blue-800">
-                    Our finance verification desk is checking this reference. You can update the UTR below if needed before approval.
+                    Your transaction reference is under verification. Once confirmed, your enquiry progresses to the Training stage.
                   </p>
                 </div>
               </div>
             )}
 
-            <div className="grid items-center gap-6 rounded-xl border border-border bg-[var(--surface)] p-4 sm:grid-cols-[200px_1fr] sm:p-5">
-              <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-white p-3">
+            <div className="grid items-center gap-5 rounded-lg border border-border bg-[var(--surface)] p-4 sm:grid-cols-[184px_1fr] sm:p-5">
+              <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-white p-3">
                 {enquiry.custom_qr_url ? (
                   <img
                     src={enquiry.custom_qr_url}
                     alt={`Payment QR code for ${enquiry.service || "this enquiry"}`}
-                    width={176}
-                    height={176}
-                    className="h-44 w-44 object-contain"
+                    width={160}
+                    height={160}
+                    className="h-40 w-40 object-contain"
                   />
                 ) : qrDataUrl ? (
                   <img
                     src={qrDataUrl}
                     alt={`UPI payment QR code for ${formatInr(enquiry.fee_amount)}`}
-                    width={176}
-                    height={176}
-                    className="h-44 w-44 object-contain"
+                    width={160}
+                    height={160}
+                    className="h-40 w-40 object-contain"
                   />
                 ) : (
-                  <div className="flex h-44 w-44 items-center justify-center text-xs text-muted-foreground">
-                    Generating QR...
+                  <div className="flex h-40 w-40 items-center justify-center text-xs text-muted-foreground">
+                    Loading QR...
                   </div>
                 )}
-                <span className="mt-2 font-mono text-[11px] font-medium text-muted-foreground">
+                <span className="mt-2 font-mono text-[11px] text-muted-foreground">
                   Scan with any UPI app
                 </span>
               </div>
@@ -696,17 +781,17 @@ function ActiveEnquiryDetail({
                 <div>
                   <p className="text-xs font-medium text-muted-foreground">Payable Amount</p>
                   {hasFee ? (
-                    <p className="mt-0.5 flex items-center gap-1 font-display text-2xl font-bold tabular-nums text-foreground">
-                      <IndianRupee className="h-5 w-5 text-primary" />
+                    <p className="mt-0.5 flex items-center gap-1 text-2xl font-semibold tabular-nums text-foreground">
+                      <IndianRupee className="h-5 w-5 text-primary" aria-hidden="true" />
                       {Number(enquiry.fee_amount).toLocaleString("en-IN")}
                     </p>
                   ) : (
-                    <p className="mt-0.5 font-display text-lg font-bold text-foreground">
-                      Scan Custom QR to Pay
+                    <p className="mt-0.5 text-lg font-semibold text-foreground">
+                      Scan QR to Pay
                     </p>
                   )}
                   {enquiry.payment_note && (
-                    <p className="mt-1 text-sm text-muted-foreground">{enquiry.payment_note}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{enquiry.payment_note}</p>
                   )}
                 </div>
 
@@ -714,18 +799,20 @@ function ActiveEnquiryDetail({
                   <div className="flex flex-wrap items-center gap-2">
                     {enquiry.upi_id && (
                       <>
-                        <div className="flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-2 text-sm">
-                          <span className="text-xs text-muted-foreground">UPI ID:</span>
-                          <code className="font-mono font-semibold text-foreground">{enquiry.upi_id}</code>
+                        <div className="flex items-center gap-2 rounded-lg border border-border bg-white px-3 py-1.5 text-xs">
+                          <span className="text-muted-foreground">UPI ID</span>
+                          <code className="font-mono font-semibold text-foreground">
+                            {enquiry.upi_id}
+                          </code>
                         </div>
                         <Button
                           type="button"
                           variant="outline"
                           onClick={() => handleCopy(enquiry.upi_id || "", "UPI ID")}
-                          className="min-h-[40px] rounded-lg px-3 text-xs font-semibold"
+                          className="h-9 rounded-lg px-3 text-xs font-semibold"
                         >
-                          <Copy className="mr-1.5 h-3.5 w-3.5" />
-                          Copy UPI ID
+                          <Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                          Copy
                         </Button>
                       </>
                     )}
@@ -733,10 +820,10 @@ function ActiveEnquiryDetail({
                       <Button
                         asChild
                         variant="outline"
-                        className="min-h-[40px] rounded-lg px-3 text-xs font-semibold sm:hidden"
+                        className="h-9 rounded-lg px-3 text-xs font-semibold sm:hidden"
                       >
                         <a href={upiUri}>
-                          <Smartphone className="mr-1.5 h-3.5 w-3.5" />
+                          <Smartphone className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
                           Open UPI App
                         </a>
                       </Button>
@@ -744,11 +831,11 @@ function ActiveEnquiryDetail({
                   </div>
                 )}
 
-                <form onSubmit={handleUtrSubmit} className="space-y-2 border-t border-border pt-4">
-                  <Label htmlFor="utr-number" className="text-sm font-semibold">
-                    Enter 12-Digit UTR / Transaction Reference Number
+                <form onSubmit={handleUtrSubmit} className="space-y-2 border-t border-border pt-3.5">
+                  <Label htmlFor="utr-number" className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    UTR / Transaction Reference Number
                   </Label>
-                  <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <Input
                       id="utr-number"
                       value={utrInput}
@@ -756,12 +843,12 @@ function ActiveEnquiryDetail({
                       placeholder="e.g. 429812345678"
                       maxLength={32}
                       required
-                      className="h-11 bg-white font-mono uppercase tracking-wider"
+                      className="h-10 rounded-lg bg-white font-mono uppercase tracking-wider"
                     />
                     <Button
                       type="submit"
                       disabled={submittingUtr}
-                      className="min-h-[44px] shrink-0 rounded-xl px-5 font-semibold"
+                      className="h-10 shrink-0 rounded-lg px-5 font-semibold"
                     >
                       {submittingUtr
                         ? "Submitting..."
@@ -775,31 +862,31 @@ function ActiveEnquiryDetail({
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 3. Double-Verified Certificate Delivery Email & Issued Credential */}
-      <div className="rounded-2xl border border-border bg-card p-6 shadow-xs sm:p-7">
+      {/* 3. Certificate Delivery Email & Issued Credential */}
+      <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <Mail className="h-5 w-5 text-primary" />
-            <h3 className="font-display text-lg font-bold text-foreground">
-              Certificate Delivery Email & Credential
+          <div className="flex items-center gap-2">
+            <Mail className="h-4 w-4 text-primary" aria-hidden="true" />
+            <h3 className="text-base font-semibold text-foreground">
+              Certificate Delivery Email &amp; Credential
             </h3>
           </div>
           <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${
               enquiry.certificate_email_verified
                 ? TONE_BADGE_CLASSES.success
                 : TONE_BADGE_CLASSES.warning
             }`}
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             {enquiry.certificate_email_verified ? "Double-Verified" : "Verify Email Twice"}
           </span>
         </div>
 
-        <p className="mt-2 text-sm text-muted-foreground">
-          Enter your preferred email address twice below so we double-verify spelling before sending your certificate.
+        <p className="mt-1.5 text-sm text-muted-foreground">
+          Enter your email address twice so your certificate goes to the exact verified inbox after Training completes.
         </p>
 
         <form onSubmit={handleVerifyCertEmail} className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -812,7 +899,7 @@ function ActiveEnquiryDetail({
               value={certEmail}
               onChange={(e) => setCertEmail(e.target.value)}
               placeholder="name@domain.com"
-              className="h-11"
+              className="h-10 rounded-lg"
             />
             {emailSuggestion && (
               <p className="text-xs font-medium text-amber-700">
@@ -842,13 +929,13 @@ function ActiveEnquiryDetail({
                 toast.info("Type your email again manually to avoid copying a typo.");
               }}
               placeholder="Re-type exact email address"
-              className="h-11"
+              className="h-10 rounded-lg"
             />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
-            <p className="text-xs text-muted-foreground">
-              Active delivery address:{" "}
+            <p className="min-w-0 break-all text-xs text-muted-foreground">
+              Delivery email:{" "}
               <span className="font-mono font-semibold text-foreground">
                 {enquiry.certificate_email || enquiry.email}
               </span>
@@ -857,7 +944,7 @@ function ActiveEnquiryDetail({
               type="submit"
               variant={enquiry.certificate_email_verified ? "outline" : "default"}
               disabled={savingEmail}
-              className="min-h-[44px] rounded-full px-5 font-semibold"
+              className="h-10 rounded-lg px-4 font-semibold"
             >
               {savingEmail ? "Verifying..." : "Double-Verify & Save Email"}
             </Button>
@@ -865,13 +952,11 @@ function ActiveEnquiryDetail({
         </form>
 
         {enquiry.certificate && (
-          <div className="mt-5 flex flex-col justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center">
+          <div className="mt-5 flex flex-col justify-between gap-4 rounded-lg border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
-                <Award className="h-5 w-5" />
-              </div>
+              <Award className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
               <div>
-                <p className="font-display text-sm font-bold text-foreground">
+                <p className="text-sm font-semibold text-foreground">
                   {enquiry.certificate.title}
                 </p>
                 <p className="mt-0.5 font-mono text-xs text-emerald-900">
@@ -884,43 +969,36 @@ function ActiveEnquiryDetail({
                 </p>
               </div>
             </div>
-            <Button asChild className="min-h-[44px] shrink-0 rounded-full px-5 font-semibold">
+            <Button asChild className="h-10 shrink-0 rounded-lg px-4 font-semibold">
               <a
                 href={`/verify/${enquiry.certificate.verification_token}`}
                 target="_blank"
                 rel="noreferrer"
               >
                 Open Certificate
-                <ExternalLink className="ml-2 h-4 w-4" />
+                <ExternalLink className="ml-1.5 h-4 w-4" aria-hidden="true" />
               </a>
             </Button>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 4. Direct Support Chat with Admin */}
-      <div className="rounded-2xl border border-border bg-card shadow-xs">
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <MessageSquare className="h-5 w-5 text-primary" />
-            <div>
-              <h3 className="font-display text-lg font-bold text-foreground">
-                Advisor & Support Chat
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Direct line to Nexora administrators for scope, payment, and certificate queries.
-              </p>
-            </div>
+      {/* 4. Advisor & Support Chat */}
+      <section className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="h-4 w-4 text-primary" aria-hidden="true" />
+            <h3 className="text-base font-semibold text-foreground">Advisor &amp; Support Chat</h3>
           </div>
           <span className="font-mono text-xs text-muted-foreground">
             {enquiry.messages.length} messages
           </span>
         </div>
 
-        <div className="max-h-96 space-y-3 overflow-y-auto bg-[var(--surface)] px-5 py-5 sm:px-6">
+        <div className="max-h-80 space-y-3 overflow-y-auto bg-[var(--surface)] px-4 py-4 sm:px-5">
           {enquiry.messages.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No messages yet. Ask a question below and an administrator will respond inside this thread.
+            <p className="py-5 text-center text-sm text-muted-foreground">
+              No messages yet. Ask any question below and our team will reply in this thread.
             </p>
           ) : (
             enquiry.messages.map((msg) => {
@@ -931,14 +1009,14 @@ function ActiveEnquiryDetail({
                   className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
                 >
                   <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed sm:max-w-[75%] ${
+                    className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed sm:max-w-[75%] ${
                       isUser
                         ? "bg-primary text-primary-foreground"
-                        : "border border-border bg-white text-foreground shadow-2xs"
+                        : "border border-border bg-white text-foreground"
                     }`}
                   >
                     <p
-                      className={`mb-1 text-[11px] font-semibold ${
+                      className={`mb-0.5 text-[11px] font-semibold ${
                         isUser ? "text-primary-foreground/85" : "text-primary"
                       }`}
                     >
@@ -956,26 +1034,26 @@ function ActiveEnquiryDetail({
           <div ref={chatEndRef} />
         </div>
 
-        <form onSubmit={handleSendMessage} className="border-t border-border p-4 sm:p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <form onSubmit={handleSendMessage} className="border-t border-border p-4">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end">
             <Textarea
               rows={2}
               value={chatText}
               onChange={(e) => setChatText(e.target.value)}
               placeholder="Write a message to Nexora support..."
-              className="min-h-[44px] flex-1 resize-y"
+              className="min-h-[44px] flex-1 resize-y rounded-lg"
             />
             <Button
               type="submit"
               disabled={sendingMsg || !chatText.trim()}
-              className="min-h-[44px] shrink-0 rounded-xl px-5 font-semibold"
+              className="h-11 shrink-0 rounded-lg px-5 font-semibold"
             >
-              <Send className="mr-2 h-4 w-4" />
+              <Send className="mr-1.5 h-4 w-4" aria-hidden="true" />
               {sendingMsg ? "Sending..." : "Send"}
             </Button>
           </div>
         </form>
-      </div>
+      </section>
     </div>
   );
 }

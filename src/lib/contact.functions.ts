@@ -5,12 +5,14 @@ import { COMPANY } from "./company";
 import { getServerEnvVar, sendServerEmail } from "./mailer.server";
 
 export const contactSchema = z.object({
-  enquiryType: z.enum(["project", "training"]).default("project"),
+  enquiryType: z.enum(["project", "training", "startup"]).default("project"),
   name: z.string().trim().min(2, "Please enter your name").max(100),
   company: z.string().trim().max(120).optional().or(z.literal("")),
   email: z.string().trim().email("Enter a valid email address").max(255),
   phone: z.string().trim().max(40).optional().or(z.literal("")),
   service: z.string().trim().max(120).optional().or(z.literal("")),
+  courseName: z.string().trim().max(120).optional().or(z.literal("")),
+  branchName: z.string().trim().max(120).optional().or(z.literal("")),
   budget: z.string().trim().max(60).optional().or(z.literal("")),
   message: z.string().trim().min(20, "Please give us at least a couple of sentences").max(2000),
   accessToken: z.string().optional(),
@@ -28,13 +30,21 @@ export interface SubmitEnquiryResult {
 }
 
 function buildPlainText(data: ContactInput): string {
+  const typeLabel =
+    data.enquiryType === "startup"
+      ? "Startup & Entrepreneurial Guide"
+      : data.enquiryType === "training"
+        ? "Training & Certification"
+        : "Project Enquiry";
   return [
-    `Type: ${data.enquiryType === "training" ? "Training & Certification" : "Project Enquiry"}`,
+    `Type: ${typeLabel}`,
     `Name: ${data.name}`,
     `Email: ${data.email}`,
     `Company: ${data.company || "-"}`,
     `Phone: ${data.phone || "-"}`,
     `Service: ${data.service || "-"}`,
+    ...(data.courseName ? [`Course: ${data.courseName}`] : []),
+    ...(data.branchName ? [`Branch: ${data.branchName}`] : []),
     `Budget: ${data.budget || "-"}`,
     "",
     "Message:",
@@ -92,54 +102,6 @@ async function resolveVerifiedUserId(
   return { userId: null, token: null };
 }
 
-interface ServicePaymentDefaults {
-  fee_amount?: number | null;
-  upi_id?: string | null;
-  custom_qr_url?: string | null;
-  payment_note?: string | null;
-}
-
-async function lookupServicePaymentDefaults(
-  url: string,
-  apiKey: string | undefined,
-  serviceTitle?: string,
-): Promise<ServicePaymentDefaults | null> {
-  if (!apiKey || !serviceTitle?.trim()) return null;
-  try {
-    const q = new URLSearchParams({
-      select: "default_fee_amount,upi_id,custom_qr_url,payment_note,is_active",
-      title: `ilike.${serviceTitle.trim()}`,
-      is_active: "eq.true",
-      limit: "1",
-    });
-    const headers: Record<string, string> = { apikey: apiKey };
-    if (!apiKey.startsWith("sb_")) {
-      headers["Authorization"] = `Bearer ${apiKey}`;
-    }
-    const res = await fetch(`${url}/rest/v1/services?${q.toString()}`, { headers });
-    if (!res.ok) return null;
-    const rows = (await res.json()) as Array<{
-      default_fee_amount: number | null;
-      upi_id: string | null;
-      custom_qr_url: string | null;
-      payment_note: string | null;
-    }>;
-    const row = rows[0];
-    if (!row) return null;
-    const hasFee = row.default_fee_amount != null && Number(row.default_fee_amount) > 0;
-    const hasQr = Boolean(row.custom_qr_url) || Boolean(row.upi_id && hasFee);
-    if (!hasFee && !hasQr) return null;
-    return {
-      fee_amount: hasFee ? Number(row.default_fee_amount) : null,
-      upi_id: row.upi_id,
-      custom_qr_url: row.custom_qr_url,
-      payment_note: row.payment_note,
-    };
-  } catch {
-    return null;
-  }
-}
-
 async function postEnquiryRow(
   url: string,
   apiKey: string,
@@ -194,41 +156,42 @@ async function saveEnquiryToSupabase(
   const serviceKey =
     getServerEnvVar("SUPABASE_SERVICE_ROLE_KEY") || getServerEnvVar("SUPABASE_SECRET_KEY");
 
-  const isTraining = data.enquiryType === "training";
-  const [{ userId, token }, servicePayment] = await Promise.all([
-    resolveVerifiedUserId(url, publishableKey, data.accessToken),
-    isTraining
-      ? lookupServicePaymentDefaults(url, serviceKey || publishableKey, data.service)
-      : Promise.resolve(null),
-  ]);
+  const resolvedService =
+    data.enquiryType === "startup"
+      ? data.service || "Startup & Entrepreneurial Guide, Training & Support"
+      : data.service || "";
+
+  const { userId, token } = await resolveVerifiedUserId(
+    url,
+    publishableKey,
+    data.accessToken,
+  );
 
   const basePayload = {
     name: data.name,
     company: data.company || null,
     email: data.email.toLowerCase(),
     phone: data.phone || null,
-    service: data.service || null,
+    service: resolvedService || null,
     budget: data.budget || null,
     message: data.message,
   };
 
-  const hasAutoPayment = Boolean(servicePayment);
+  // Enquiries always enter as 'submitted' with no payment/QR unlocked until an admin qualifies them.
   const extendedPayload = {
     ...basePayload,
     enquiry_type: data.enquiryType,
+    course_name: data.courseName || null,
+    branch_name: data.branchName || null,
     user_id: userId,
-    status: hasAutoPayment ? "payment_pending" : "submitted",
-    payment_status: hasAutoPayment ? "pending" : "none",
+    status: "submitted",
+    payment_status: "none",
+    fee_amount: null,
+    upi_id: null,
+    custom_qr_url: null,
+    payment_note: null,
     certificate_email: data.email.toLowerCase(),
     certificate_email_verified: false,
-    ...(servicePayment
-      ? {
-          fee_amount: servicePayment.fee_amount ?? null,
-          upi_id: servicePayment.upi_id ?? null,
-          custom_qr_url: servicePayment.custom_qr_url ?? null,
-          payment_note: servicePayment.payment_note ?? null,
-        }
-      : {}),
   };
 
   const attempts: Array<{ apiKey: string; bearer: string | null; canRead: boolean }> = [];
@@ -262,11 +225,21 @@ async function saveEnquiryToSupabase(
       // Retry without optional migration columns in case the DB schema is behind
       if (
         res.status === 400 &&
-        (res.errText.includes("custom_qr_url") || res.errText.includes("enquiry_type"))
+        (res.errText.includes("custom_qr_url") ||
+          res.errText.includes("enquiry_type") ||
+          res.errText.includes("course_name") ||
+          res.errText.includes("branch_name"))
       ) {
         const trimmedExtended = { ...extendedPayload } as Record<string, unknown>;
         if (res.errText.includes("custom_qr_url")) delete trimmedExtended["custom_qr_url"];
         if (res.errText.includes("enquiry_type")) delete trimmedExtended["enquiry_type"];
+        if (
+          res.errText.includes("course_name") ||
+          res.errText.includes("branch_name")
+        ) {
+          delete trimmedExtended["course_name"];
+          delete trimmedExtended["branch_name"];
+        }
         const midRes = await postEnquiryRow(
           url,
           attempt.apiKey,

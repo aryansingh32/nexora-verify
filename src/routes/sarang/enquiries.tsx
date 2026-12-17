@@ -85,6 +85,8 @@ interface EnquiryRow {
   phone: string | null;
   service: string | null;
   budget: string | null;
+  course_name?: string | null;
+  branch_name?: string | null;
   message: string;
   created_at: string;
   status?: string;
@@ -169,18 +171,18 @@ function EnquiriesPage() {
   });
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+    <div className="mx-auto max-w-6xl min-w-0 space-y-4 p-1 sm:space-y-6 sm:p-4 lg:p-6">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
             Enquiries &amp; Client Support
           </h1>
-          <p className="text-sm text-slate-600">
+          <p className="mt-0.5 text-sm text-slate-600">
             Manage client messages, enable UPI fee QR codes, verify UTR references, and issue certificates.
           </p>
         </div>
         {data && (
-          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700">
+          <div className="inline-flex shrink-0 self-start items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 sm:self-auto">
             <Inbox className="h-4 w-4 text-primary" />
             <span>{data.total} total</span>
           </div>
@@ -190,27 +192,29 @@ function EnquiriesPage() {
       {data && data.schemaReady === false && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <strong>Database schema upgrade pending:</strong> Run{" "}
-          <code className="font-mono">supabase/migrations/20261217234000_user_enquiries_chat_payment.sql</code>{" "}
+          <code className="break-all font-mono text-xs sm:text-sm">
+            supabase/migrations/20261217234000_user_enquiries_chat_payment.sql
+          </code>{" "}
           in your Supabase SQL Editor to enable chat, fee QR billing, UTR verification, and certificate linking.
         </div>
       )}
 
-      <div className="rounded-lg border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col justify-between gap-3 border-b border-slate-200 bg-slate-50/60 p-4 sm:flex-row sm:items-center">
-          <div className="relative w-full sm:w-96">
+          <div className="relative w-full min-w-0 sm:w-96">
             <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
               placeholder="Search name, email, company, service, or message..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="bg-white pl-9"
+              className="h-11 bg-white pl-9 sm:h-10"
             />
           </div>
           <select
             aria-label="Filter enquiries by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-10 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-primary/30"
+            className="h-11 w-full rounded-md border border-slate-200 bg-white px-3 text-base text-slate-800 outline-none focus:ring-2 focus:ring-primary/30 sm:h-10 sm:w-56 sm:text-sm"
           >
             {STATUS_FILTERS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -220,7 +224,147 @@ function EnquiriesPage() {
           </select>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Enquiry Cards */}
+        <div className="divide-y divide-slate-200 md:hidden">
+          {isLoading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <Skeleton className="h-5 w-40" />
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                </div>
+                <Skeleton className="h-4 w-52" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-11 w-full rounded-md" />
+              </div>
+            ))
+          ) : !data || data.rows.length === 0 ? (
+            <div className="px-4 py-12 text-center text-sm text-slate-500">
+              No enquiries found matching the current filter.
+            </div>
+          ) : (
+            (data.rows as EnquiryRow[]).map((row) => {
+              const statusMeta = getEnquiryStatusMeta(row.status);
+              const paymentMeta = getPaymentStatusMeta(row.payment_status);
+              return (
+                <div
+                  key={row.id}
+                  onClick={() => setSelectedId(row.id)}
+                  className="cursor-pointer space-y-3 p-4 transition-colors active:bg-slate-50"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-slate-900 break-words">
+                        {row.name}
+                      </div>
+                      {row.company && (
+                        <div className="text-xs text-slate-500 break-words">
+                          {row.company}
+                        </div>
+                      )}
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${TONE_BADGE_CLASSES[statusMeta.tone]}`}
+                    >
+                      {statusMeta.label}
+                    </span>
+                  </div>
+
+                  <div className="space-y-0.5 text-xs text-slate-600">
+                    <div className="break-all font-medium text-slate-700">{row.email}</div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-slate-500">
+                      {row.phone && <span>{row.phone}</span>}
+                      <span>
+                        {format(new Date(row.created_at), "MMM d, yyyy · h:mm a")}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge
+                      variant="secondary"
+                      className="max-w-full whitespace-normal text-left font-normal"
+                    >
+                      {row.service || "General"}
+                    </Badge>
+                    {row.course_name && (
+                      <Badge
+                        variant="outline"
+                        className="max-w-full whitespace-normal text-left text-xs font-normal"
+                      >
+                        {row.course_name}
+                        {row.branch_name ? ` · ${row.branch_name}` : ""}
+                      </Badge>
+                    )}
+                  </div>
+
+                  {row.message && (
+                    <p className="line-clamp-2 break-words text-xs text-slate-600">
+                      {row.message}
+                    </p>
+                  )}
+
+                  <div className="rounded-md border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+                    <div className="min-w-0 space-y-1">
+                      {row.fee_amount && row.fee_amount > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono font-semibold text-slate-900">
+                          <span>{formatInr(row.fee_amount)}</span>
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 font-sans text-[10px] ${TONE_BADGE_CLASSES[paymentMeta.tone]}`}
+                          >
+                            {paymentMeta.label}
+                          </span>
+                        </div>
+                      ) : row.custom_qr_url ? (
+                        <div className="flex flex-wrap items-center gap-1.5 font-medium text-slate-900">
+                          <span>Custom QR</span>
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] ${TONE_BADGE_CLASSES[paymentMeta.tone]}`}
+                          >
+                            {paymentMeta.label}
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">No fee configured</span>
+                      )}
+                      {row.utr_number && (
+                        <div className="break-all font-mono text-[11px] text-slate-700">
+                          UTR: {row.utr_number}
+                        </div>
+                      )}
+                      {row.certificate && (
+                        <div className="break-all font-mono text-[11px] font-medium text-emerald-700">
+                          Cert: {row.certificate.certificate_number}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setSelectedId(row.id)}
+                      aria-label={`Manage enquiry from ${row.name}`}
+                      className="min-h-[44px] w-full justify-center"
+                    >
+                      <Eye className="mr-1.5 h-4 w-4" />
+                      Manage
+                      {Boolean(row.message_count && row.message_count > 0) && (
+                        <span className="ml-1.5 rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                          {row.message_count}
+                        </span>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop Table */}
+        <div className="hidden overflow-x-auto md:block">
           <Table>
             <TableHeader className="bg-slate-50">
               <TableRow>
@@ -269,7 +413,7 @@ function EnquiriesPage() {
                         {row.company && (
                           <div className="text-xs text-slate-500">{row.company}</div>
                         )}
-                        <div className="mt-0.5 text-xs text-slate-600">{row.email}</div>
+                        <div className="mt-0.5 break-all text-xs text-slate-600">{row.email}</div>
                         {row.phone && (
                           <div className="text-xs text-slate-500">{row.phone}</div>
                         )}
@@ -279,6 +423,12 @@ function EnquiriesPage() {
                           <Badge variant="secondary" className="font-normal">
                             {row.service || "General"}
                           </Badge>
+                          {row.course_name && (
+                            <Badge variant="outline" className="font-normal text-xs">
+                              {row.course_name}
+                              {row.branch_name ? ` · ${row.branch_name}` : ""}
+                            </Badge>
+                          )}
                           <span
                             className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold ${TONE_BADGE_CLASSES[statusMeta.tone]}`}
                           >
@@ -312,12 +462,12 @@ function EnquiriesPage() {
                           <span className="text-slate-400">No fee configured</span>
                         )}
                         {row.utr_number && (
-                          <div className="font-mono text-[11px] text-slate-700">
+                          <div className="break-all font-mono text-[11px] text-slate-700">
                             UTR: {row.utr_number}
                           </div>
                         )}
                         {row.certificate && (
-                          <div className="font-mono text-[11px] font-medium text-emerald-700">
+                          <div className="break-all font-mono text-[11px] font-medium text-emerald-700">
                             Cert: {row.certificate.certificate_number}
                           </div>
                         )}
@@ -350,12 +500,14 @@ function EnquiriesPage() {
         </div>
 
         {!isLoading && data && (
-          <Pagination
-            page={page}
-            pageSize={15}
-            total={data.total}
-            onPageChange={setPage}
-          />
+          <div className="border-t border-slate-100 [&>div]:flex-wrap [&>div]:gap-3 [&>div]:px-4 [&>div]:py-3.5 [&_button]:min-h-[40px]">
+            <Pagination
+              page={page}
+              pageSize={15}
+              total={data.total}
+              onPageChange={setPage}
+            />
+          </div>
         )}
       </div>
 
@@ -398,12 +550,15 @@ function AdminEnquiryDialog({
   const enquiry = detail?.enquiry as EnquiryRow | undefined;
   const certificate = detail?.certificate as EnquiryCertificateInfo | null | undefined;
   const messages = (detail?.messages ?? []) as EnquiryMsgRow[];
+  const courseDefault = detail?.courseDefault ?? null;
+  const globalPayment = detail?.globalPayment ?? null;
 
   // Chat state
   const [replyBody, setReplyBody] = useState("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   // Fee & QR state
+  const [feeMode, setFeeMode] = useState<"course_default" | "global" | "custom">("custom");
   const [feeAmount, setFeeAmount] = useState("");
   const [upiId, setUpiId] = useState("");
   const [customQrUrl, setCustomQrUrl] = useState("");
@@ -426,10 +581,34 @@ function AdminEnquiryDialog({
     if (!enquiry) return;
     const savedUpi =
       typeof window !== "undefined" ? window.localStorage.getItem(ADMIN_UPI_STORAGE_KEY) || "" : "";
-    setFeeAmount(enquiry.fee_amount != null ? String(enquiry.fee_amount) : "");
-    setUpiId(enquiry.upi_id || savedUpi);
-    setCustomQrUrl(enquiry.custom_qr_url || "");
-    setPaymentNote(enquiry.payment_note || enquiry.service || "");
+    const defaultMode =
+      enquiry.payment_status === "none" && courseDefault
+        ? "course_default"
+        : enquiry.payment_status === "none" && globalPayment
+          ? "global"
+          : "custom";
+    setFeeMode(defaultMode);
+    if (enquiry.fee_amount != null || enquiry.custom_qr_url) {
+      setFeeAmount(enquiry.fee_amount != null ? String(enquiry.fee_amount) : "");
+      setUpiId(enquiry.upi_id || savedUpi);
+      setCustomQrUrl(enquiry.custom_qr_url || "");
+      setPaymentNote(enquiry.payment_note || enquiry.service || "");
+    } else if (defaultMode === "course_default" && courseDefault) {
+      setFeeAmount(courseDefault.feeAmount != null ? String(courseDefault.feeAmount) : "");
+      setUpiId(courseDefault.upiId || savedUpi);
+      setCustomQrUrl(courseDefault.customQrUrl || "");
+      setPaymentNote(courseDefault.paymentNote || enquiry.service || "");
+    } else if (defaultMode === "global" && globalPayment) {
+      setFeeAmount(globalPayment.feeAmount != null ? String(globalPayment.feeAmount) : "");
+      setUpiId(globalPayment.upiId || savedUpi);
+      setCustomQrUrl(globalPayment.customQrUrl || "");
+      setPaymentNote(globalPayment.paymentNote || enquiry.service || "");
+    } else {
+      setFeeAmount("");
+      setUpiId(savedUpi);
+      setCustomQrUrl("");
+      setPaymentNote(enquiry.service || "");
+    }
     setFailureReason(enquiry.payment_failure_reason || "");
     setCertTitle(enquiry.service ? `${enquiry.service} Completion` : "Project & Advisory Certification");
     setCertType(enquiry.service?.toLowerCase().includes("startup") ? "Training" : "Completion");
@@ -437,6 +616,23 @@ function AdminEnquiryDialog({
     setCertDescription("");
     setIssuedResult(null);
   }, [enquiry?.id]);
+
+  function selectFeePreset(nextMode: "course_default" | "global" | "custom") {
+    setFeeMode(nextMode);
+    const savedUpi =
+      typeof window !== "undefined" ? window.localStorage.getItem(ADMIN_UPI_STORAGE_KEY) || "" : "";
+    if (nextMode === "course_default" && courseDefault) {
+      setFeeAmount(courseDefault.feeAmount != null ? String(courseDefault.feeAmount) : "");
+      setUpiId(courseDefault.upiId || globalPayment?.upiId || savedUpi);
+      setCustomQrUrl(courseDefault.customQrUrl || globalPayment?.customQrUrl || "");
+      setPaymentNote(courseDefault.paymentNote || enquiry?.service || "");
+    } else if (nextMode === "global" && globalPayment) {
+      setFeeAmount(globalPayment.feeAmount != null ? String(globalPayment.feeAmount) : "");
+      setUpiId(globalPayment.upiId || savedUpi);
+      setCustomQrUrl(globalPayment.customQrUrl || "");
+      setPaymentNote(globalPayment.paymentNote || enquiry?.service || "");
+    }
+  }
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -462,24 +658,28 @@ function AdminEnquiryDialog({
 
   const feeMut = useMutation({
     mutationFn: (clearFee: boolean) => {
-      const amount = clearFee ? 0 : feeAmount.trim() ? Number(feeAmount) : 0;
+      if (clearFee) {
+        return setEnquiryFee({ data: { id: enquiry!.id, mode: "clear" } });
+      }
+      const amount = feeAmount.trim() ? Number(feeAmount) : 0;
       const effectiveUpi = upiId.trim();
       const effectiveQr = customQrUrl.trim();
-      if (!clearFee && (Number.isNaN(amount) || amount < 0)) {
+      if (Number.isNaN(amount) || amount < 0) {
         throw new Error("Enter a valid non-negative INR fee.");
       }
-      if (!clearFee && amount <= 0 && !effectiveQr) {
-        throw new Error("Enter a fee amount greater than 0, or upload a custom QR image from gallery.");
+      if (amount <= 0 && !effectiveQr) {
+        throw new Error("Enter a fee amount greater than 0, or upload a custom QR image.");
       }
-      if (!clearFee && !effectiveQr && effectiveUpi.length < 3) {
-        throw new Error("Enter a valid UPI ID or upload a custom QR image from gallery.");
+      if (!effectiveQr && effectiveUpi.length < 3) {
+        throw new Error("Enter a receiving UPI ID or upload a custom QR image.");
       }
-      if (!clearFee && effectiveUpi && typeof window !== "undefined") {
+      if (effectiveUpi && typeof window !== "undefined") {
         window.localStorage.setItem(ADMIN_UPI_STORAGE_KEY, effectiveUpi);
       }
       return setEnquiryFee({
         data: {
           id: enquiry!.id,
+          mode: feeMode,
           feeAmount: amount,
           upiId: effectiveUpi,
           customQrUrl: effectiveQr,
@@ -488,7 +688,11 @@ function AdminEnquiryDialog({
       });
     },
     onSuccess: (_, clearFee) => {
-      toast.success(clearFee ? "Payment cleared" : "Custom payment & QR saved in My Enquiries");
+      toast.success(
+        clearFee
+          ? "Payment cleared — enquiry returned to review"
+          : "Enquiry qualified for payment — QR & fee unlocked in My Enquiries",
+      );
       refreshDetail();
     },
     onError: (err: Error) => toast.error(err.message),
@@ -566,7 +770,7 @@ function AdminEnquiryDialog({
 
   return (
     <Dialog open={Boolean(enquiryId)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1rem)] overflow-x-hidden overflow-y-auto rounded-xl p-4 sm:max-w-3xl sm:p-6">
         {isLoading || !enquiry ? (
           <div className="space-y-4 py-6">
             <Skeleton className="h-6 w-48" />
@@ -575,65 +779,83 @@ function AdminEnquiryDialog({
           </div>
         ) : (
           <>
-            <DialogHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
-                <DialogTitle className="text-xl">{enquiry.name}</DialogTitle>
+            <DialogHeader className="text-left">
+              <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
+                <DialogTitle className="min-w-0 break-words text-left text-lg sm:text-xl">
+                  {enquiry.name}
+                </DialogTitle>
                 <span
-                  className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TONE_BADGE_CLASSES[statusMeta.tone]}`}
+                  className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TONE_BADGE_CLASSES[statusMeta.tone]}`}
                 >
                   {statusMeta.label}
                 </span>
               </div>
-              <DialogDescription>
+              <DialogDescription className="break-words text-left">
                 Received {format(new Date(enquiry.created_at), "PPP 'at' p")} ·{" "}
                 {enquiry.service || "General Enquiry"}
+                {enquiry.course_name
+                  ? ` · ${enquiry.course_name}${enquiry.branch_name ? ` (${enquiry.branch_name})` : ""}`
+                  : ""}
               </DialogDescription>
             </DialogHeader>
 
-            <Tabs defaultValue="chat" className="mt-2">
-              <TabsList className="grid w-full grid-cols-3">
-                <TabsTrigger value="chat" className="gap-1.5">
-                  <MessageSquare className="h-3.5 w-3.5" />
-                  <span>Overview &amp; Chat ({messages.length})</span>
+            <Tabs defaultValue="chat" className="mt-2 min-w-0">
+              <TabsList className="grid h-auto w-full grid-cols-3 gap-1 p-1">
+                <TabsTrigger
+                  value="chat"
+                  className="min-h-[42px] min-w-0 flex-wrap justify-center gap-1 px-1.5 py-1.5 text-center text-xs leading-tight whitespace-normal sm:min-h-[36px] sm:flex-nowrap sm:gap-1.5 sm:px-3 sm:text-sm sm:whitespace-nowrap"
+                >
+                  <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">Chat ({messages.length})</span>
+                  <span className="hidden sm:inline">Overview &amp; Chat ({messages.length})</span>
                 </TabsTrigger>
-                <TabsTrigger value="payment" className="gap-1.5">
-                  <QrCode className="h-3.5 w-3.5" />
-                  <span>Fee &amp; UTR Verify</span>
+                <TabsTrigger
+                  value="payment"
+                  className="min-h-[42px] min-w-0 flex-wrap justify-center gap-1 px-1.5 py-1.5 text-center text-xs leading-tight whitespace-normal sm:min-h-[36px] sm:flex-nowrap sm:gap-1.5 sm:px-3 sm:text-sm sm:whitespace-nowrap"
+                >
+                  <QrCode className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">Fee &amp; UTR</span>
+                  <span className="hidden sm:inline">Fee &amp; UTR Verify</span>
                 </TabsTrigger>
-                <TabsTrigger value="certificate" className="gap-1.5">
-                  <Award className="h-3.5 w-3.5" />
-                  <span>Certificate &amp; Mail</span>
+                <TabsTrigger
+                  value="certificate"
+                  className="min-h-[42px] min-w-0 flex-wrap justify-center gap-1 px-1.5 py-1.5 text-center text-xs leading-tight whitespace-normal sm:min-h-[36px] sm:flex-nowrap sm:gap-1.5 sm:px-3 sm:text-sm sm:whitespace-nowrap"
+                >
+                  <Award className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden">Certificate</span>
+                  <span className="hidden sm:inline">Certificate &amp; Mail</span>
                 </TabsTrigger>
               </TabsList>
 
               {/* Tab 1: Overview & Support Chat */}
-              <TabsContent value="chat" className="space-y-4 pt-2">
+              <TabsContent value="chat" className="min-w-0 space-y-4 pt-2">
                 <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm sm:grid-cols-2">
-                  <div>
+                  <div className="min-w-0">
                     <span className="block text-xs text-slate-500">Account Email</span>
                     <span className="font-medium break-all text-slate-900">{enquiry.email}</span>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="block text-xs text-slate-500">Phone / Organization</span>
-                    <span className="font-medium text-slate-900">
+                    <span className="font-medium break-words text-slate-900">
                       {enquiry.phone || "—"} {enquiry.company ? `· ${enquiry.company}` : ""}
                     </span>
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="min-w-0 sm:col-span-2">
                     <span className="block text-xs text-slate-500">Original Enquiry Message</span>
-                    <p className="mt-1 whitespace-pre-wrap text-slate-800">{enquiry.message}</p>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-slate-800">{enquiry.message}</p>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 sm:col-span-2">
+                  <div className="flex flex-col gap-2 border-t border-slate-200 pt-2.5 sm:col-span-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                     <span className="text-xs font-medium text-slate-600">
                       Workflow Stage Controls
                     </span>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                       <Button
                         type="button"
                         size="sm"
                         variant={enquiry.status === "in_review" ? "default" : "outline"}
                         disabled={stageMut.isPending}
                         onClick={() => stageMut.mutate("in_review")}
+                        className="min-h-[44px] sm:min-h-0"
                       >
                         In Review
                       </Button>
@@ -643,15 +865,16 @@ function AdminEnquiryDialog({
                         variant={enquiry.status === "training" ? "default" : "outline"}
                         disabled={stageMut.isPending}
                         onClick={() => stageMut.mutate("training")}
+                        className="h-auto min-h-[44px] whitespace-normal py-1.5 text-center sm:h-8 sm:min-h-0 sm:whitespace-nowrap sm:py-0"
                       >
-                        <GraduationCap className="mr-1.5 h-3.5 w-3.5" />
-                        {enquiry.status === "training" ? "Training Active" : "Move to Training"}
+                        <GraduationCap className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{enquiry.status === "training" ? "Training Active" : "Move to Training"}</span>
                       </Button>
                     </div>
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-white">
+                <div className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white">
                   <div className="border-b border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700">
                     Two-Way Client Conversation
                   </div>
@@ -666,10 +889,10 @@ function AdminEnquiryDialog({
                         return (
                           <div
                             key={m.id}
-                            className={`flex flex-col ${isAdmin ? "items-end" : "items-start"}`}
+                            className={`flex min-w-0 flex-col ${isAdmin ? "items-end" : "items-start"}`}
                           >
                             <div
-                              className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm ${
+                              className={`min-w-0 max-w-[90%] rounded-xl px-3.5 py-2.5 text-sm sm:max-w-[85%] ${
                                 isAdmin
                                   ? "bg-primary text-primary-foreground"
                                   : "border border-slate-200 bg-white text-slate-900"
@@ -682,7 +905,9 @@ function AdminEnquiryDialog({
                               >
                                 {m.sender_name}
                               </p>
-                              <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                                {m.body}
+                              </p>
                             </div>
                             <span className="mt-0.5 px-1 font-mono text-[10px] text-slate-400">
                               {format(new Date(m.created_at), "dd MMM, h:mm a")}
@@ -705,12 +930,12 @@ function AdminEnquiryDialog({
                       value={replyBody}
                       onChange={(e) => setReplyBody(e.target.value)}
                       placeholder="Reply directly to the client's My Enquiries portal..."
-                      className="flex-1"
+                      className="min-w-0 flex-1"
                     />
                     <Button
                       type="submit"
                       disabled={replyMut.isPending || !replyBody.trim()}
-                      className="min-h-[40px] shrink-0"
+                      className="min-h-[44px] w-full shrink-0 sm:min-h-[40px] sm:w-auto"
                     >
                       <Send className="mr-1.5 h-4 w-4" />
                       {replyMut.isPending ? "Sending..." : "Send Reply"}
@@ -719,27 +944,83 @@ function AdminEnquiryDialog({
                 </div>
               </TabsContent>
 
-              {/* Tab 2: Fee QR Configuration & UTR Verification */}
-              <TabsContent value="payment" className="space-y-5 pt-2">
-                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
+              {/* Tab 2: Qualification, Fee QR Configuration & UTR Verification */}
+              <TabsContent value="payment" className="min-w-0 space-y-5 pt-2">
+                <div className="min-w-0 space-y-4 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
                       <h3 className="text-sm font-semibold text-slate-900">
-                        Configure Service Fee &amp; UPI QR Code
+                        {enquiry.payment_status === "none"
+                          ? "Step 1: Verify Photo & Qualify for Payment"
+                          : "Qualified Payment Fee & QR Code"}
                       </h3>
                       <p className="text-xs text-slate-600">
-                        Setting a fee above INR 0 displays a live UPI QR code and UTR submission form inside the client&apos;s My Enquiries page.
+                        Fees &amp; QR remain locked for the client until you qualify this enquiry using a course/branch default, global QR, or custom configuration.
                       </p>
                     </div>
                     <span
-                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TONE_BADGE_CLASSES[paymentMeta.tone]}`}
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TONE_BADGE_CLASSES[paymentMeta.tone]}`}
                     >
                       {paymentMeta.label}
                     </span>
                   </div>
 
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1">
+                  {/* Preset selector: Course/Branch Default, Global, or Custom */}
+                  <div className="grid min-w-0 gap-2 sm:grid-cols-3">
+                    <button
+                      type="button"
+                      disabled={!courseDefault}
+                      onClick={() => selectFeePreset("course_default")}
+                      className={`min-h-[44px] min-w-0 rounded-lg border px-3 py-2 text-left text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                        feeMode === "course_default"
+                          ? "border-primary bg-primary/5 font-semibold text-slate-900"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className="block font-semibold">Course / Branch Default</span>
+                      <span className="mt-0.5 block break-all font-mono text-[11px] text-slate-500">
+                        {courseDefault
+                          ? `${courseDefault.feeAmount ? formatInr(courseDefault.feeAmount) : "Set fee"} · ${courseDefault.sourceLabel}`
+                          : "No course/service default"}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!globalPayment}
+                      onClick={() => selectFeePreset("global")}
+                      className={`min-h-[44px] min-w-0 rounded-lg border px-3 py-2 text-left text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                        feeMode === "global"
+                          ? "border-primary bg-primary/5 font-semibold text-slate-900"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className="block font-semibold">Use Global QR / Fee</span>
+                      <span className="mt-0.5 block break-all font-mono text-[11px] text-slate-500">
+                        {globalPayment
+                          ? `${globalPayment.feeAmount ? formatInr(globalPayment.feeAmount) : "QR"} ${globalPayment.upiId || ""}`
+                          : "Configure in Services & QRs"}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => selectFeePreset("custom")}
+                      className={`min-h-[44px] min-w-0 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
+                        feeMode === "custom"
+                          ? "border-primary bg-primary/5 font-semibold text-slate-900"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className="block font-semibold">Custom for Enquiry</span>
+                      <span className="mt-0.5 block text-[11px] text-slate-500">
+                        Override fee, UPI ID, or gallery QR
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                    <div className="min-w-0 space-y-1">
                       <Label htmlFor="admin-fee-amount">Fee Amount (INR)</Label>
                       <div className="relative">
                         <IndianRupee className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -749,37 +1030,49 @@ function AdminEnquiryDialog({
                           min="0"
                           step="1"
                           value={feeAmount}
-                          onChange={(e) => setFeeAmount(e.target.value)}
-                          placeholder="e.g. 2500"
-                          className="bg-white pl-9 font-mono"
+                          onChange={(e) => {
+                            setFeeMode("custom");
+                            setFeeAmount(e.target.value);
+                          }}
+                          placeholder="e.g. 300"
+                          className="h-11 bg-white pl-9 font-mono sm:h-9"
                         />
                       </div>
                     </div>
-                    <div className="space-y-1">
+                    <div className="min-w-0 space-y-1">
                       <Label htmlFor="admin-upi-id">Receiving UPI ID (optional if uploading QR)</Label>
                       <Input
                         id="admin-upi-id"
                         value={upiId}
-                        onChange={(e) => setUpiId(e.target.value)}
+                        onChange={(e) => {
+                          setFeeMode("custom");
+                          setUpiId(e.target.value);
+                        }}
                         placeholder="nexoradigital@okicici"
-                        className="bg-white font-mono"
+                        className="h-11 bg-white font-mono sm:h-9"
                       />
                     </div>
-                    <div className="space-y-1 sm:col-span-2">
+                    <div className="min-w-0 space-y-1 sm:col-span-2">
                       <Label htmlFor="admin-payment-note">Payment Description / Note</Label>
                       <Input
                         id="admin-payment-note"
                         value={paymentNote}
-                        onChange={(e) => setPaymentNote(e.target.value)}
+                        onChange={(e) => {
+                          setFeeMode("custom");
+                          setPaymentNote(e.target.value);
+                        }}
                         placeholder="Startup Mentorship & Certification Fee"
-                        className="bg-white"
+                        className="h-11 bg-white sm:h-9"
                       />
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="min-w-0 sm:col-span-2">
                       <QrUploadField
                         idPrefix="admin-enq-qr"
                         customQrUrl={customQrUrl}
-                        onCustomQrChange={setCustomQrUrl}
+                        onCustomQrChange={(url) => {
+                          setFeeMode("custom");
+                          setCustomQrUrl(url);
+                        }}
                         upiId={upiId}
                         amount={feeAmount ? Number(feeAmount) : null}
                         note={paymentNote || enquiry.service}
@@ -787,31 +1080,38 @@ function AdminEnquiryDialog({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                     <Button
                       type="button"
                       disabled={feeMut.isPending}
                       onClick={() => feeMut.mutate(false)}
+                      className="h-auto min-h-[44px] w-full whitespace-normal py-2.5 text-center sm:min-h-[40px] sm:w-auto sm:whitespace-nowrap"
                     >
-                      <QrCode className="mr-1.5 h-4 w-4" />
-                      Save Custom Fee &amp; Enable QR
+                      <QrCode className="mr-1.5 h-4 w-4 shrink-0" />
+                      <span>
+                        {enquiry.payment_status === "none"
+                          ? "Qualified for Payment & Show QR"
+                          : "Update Payment Fee & QR"}
+                      </span>
                     </Button>
                     {(Boolean(enquiry.fee_amount && enquiry.fee_amount > 0) ||
-                      Boolean(enquiry.custom_qr_url)) && (
+                      Boolean(enquiry.custom_qr_url) ||
+                      enquiry.payment_status !== "none") && (
                       <Button
                         type="button"
                         variant="outline"
                         disabled={feeMut.isPending}
                         onClick={() => feeMut.mutate(true)}
+                        className="min-h-[44px] w-full sm:min-h-[40px] sm:w-auto"
                       >
-                        Clear Payment
+                        Revoke / Clear Payment
                       </Button>
                     )}
                   </div>
                 </div>
 
                 {/* UTR Review Section */}
-                <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+                <div className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4">
                   <h3 className="text-sm font-semibold text-slate-900">
                     UTR Verification Desk
                   </h3>
@@ -823,9 +1123,9 @@ function AdminEnquiryDialog({
                   ) : (
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm">
-                        <div>
+                        <div className="min-w-0">
                           <span className="text-xs text-slate-500">Client Submitted UTR: </span>
-                          <code className="font-mono text-base font-bold text-slate-900">
+                          <code className="break-all font-mono text-base font-bold text-slate-900">
                             {enquiry.utr_number}
                           </code>
                         </div>
@@ -845,28 +1145,29 @@ function AdminEnquiryDialog({
                           value={failureReason}
                           onChange={(e) => setFailureReason(e.target.value)}
                           placeholder="e.g. UTR not found on statement — please re-verify the 12 digits"
+                          className="h-11 sm:h-9"
                         />
                       </div>
 
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                         <Button
                           type="button"
-                          className="bg-emerald-600 text-white hover:bg-emerald-700"
+                          className="min-h-[44px] w-full bg-emerald-600 text-white hover:bg-emerald-700 sm:min-h-[40px] sm:w-auto"
                           disabled={verifyMut.isPending}
                           onClick={() => verifyMut.mutate(true)}
                         >
-                          <CheckCircle2 className="mr-1.5 h-4 w-4" />
-                          Verify Payment (Success)
+                          <CheckCircle2 className="mr-1.5 h-4 w-4 shrink-0" />
+                          <span>Verify Payment (Success)</span>
                         </Button>
                         <Button
                           type="button"
                           variant="outline"
-                          className="border-red-200 text-red-700 hover:bg-red-50"
+                          className="min-h-[44px] w-full border-red-200 text-red-700 hover:bg-red-50 sm:min-h-[40px] sm:w-auto"
                           disabled={verifyMut.isPending}
                           onClick={() => verifyMut.mutate(false)}
                         >
-                          <XCircle className="mr-1.5 h-4 w-4" />
-                          Mark Failed
+                          <XCircle className="mr-1.5 h-4 w-4 shrink-0" />
+                          <span>Mark Failed</span>
                         </Button>
                       </div>
                     </div>
@@ -875,7 +1176,7 @@ function AdminEnquiryDialog({
               </TabsContent>
 
               {/* Tab 3: Certificate Delivery Email & Issuance */}
-              <TabsContent value="certificate" className="space-y-4 pt-2">
+              <TabsContent value="certificate" className="min-w-0 space-y-4 pt-2">
                 <div
                   className={`flex items-start gap-3 rounded-lg border px-4 py-3 text-sm ${
                     enquiry.certificate_email_verified
@@ -888,10 +1189,10 @@ function AdminEnquiryDialog({
                   ) : (
                     <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
                   )}
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold">
                       Certificate Delivery Email:{" "}
-                      <code className="font-mono">
+                      <code className="break-all font-mono">
                         {enquiry.certificate_email || enquiry.email}
                       </code>
                     </p>
@@ -904,8 +1205,8 @@ function AdminEnquiryDialog({
                 </div>
 
                 {enquiry.status === "verified" && !certificate && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950">
-                    <span>
+                  <div className="flex flex-col gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950 sm:flex-row sm:items-center sm:justify-between">
+                    <span className="min-w-0">
                       Payment verified — advance this client to the <strong>Training</strong> stage before issuing certification.
                     </span>
                     <Button
@@ -913,6 +1214,7 @@ function AdminEnquiryDialog({
                       size="sm"
                       disabled={stageMut.isPending}
                       onClick={() => stageMut.mutate("training")}
+                      className="min-h-[44px] w-full shrink-0 sm:min-h-0 sm:w-auto"
                     >
                       <GraduationCap className="mr-1.5 h-4 w-4" />
                       Start Training Stage
@@ -921,25 +1223,30 @@ function AdminEnquiryDialog({
                 )}
 
                 {certificate || issuedResult ? (
-                  <div className="rounded-lg border border-emerald-200 bg-white p-4 space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="font-semibold text-slate-900">
+                  <div className="min-w-0 space-y-3 rounded-lg border border-emerald-200 bg-white p-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold text-slate-900 break-words">
                           {certificate?.title || certTitle}
                         </p>
                         {certificate && (
-                          <p className="font-mono text-xs text-slate-600">
+                          <p className="break-all font-mono text-xs text-slate-600">
                             {certificate.certificate_number} · Issued {certificate.issued_at}
                           </p>
                         )}
-                        <p className="mt-1 text-xs text-slate-600">
+                        <p className="mt-1 break-all text-xs text-slate-600">
                           {enquiry.certificate_sent_at || issuedResult?.emailSent
                             ? `Sent to ${issuedResult?.deliveryEmail || enquiry.certificate_email || enquiry.email}`
                             : "Certificate generated and live in My Enquiries. Email relay is optional below."}
                         </p>
                       </div>
                       {(certificate?.verification_token || issuedResult?.verifyUrl) && (
-                        <Button asChild size="sm" variant="outline">
+                        <Button
+                          asChild
+                          size="sm"
+                          variant="outline"
+                          className="min-h-[44px] w-full shrink-0 sm:min-h-0 sm:w-auto"
+                        >
                           <a
                             href={
                               certificate
@@ -957,13 +1264,17 @@ function AdminEnquiryDialog({
 
                     {issuedResult && !issuedResult.emailSent && (
                       <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
-                        <Button asChild size="sm">
+                        <Button
+                          asChild
+                          size="sm"
+                          className="h-auto min-h-[44px] w-full whitespace-normal py-2.5 text-center sm:min-h-0 sm:w-auto sm:whitespace-nowrap"
+                        >
                           <a
                             href={issuedResult.mailtoUrl}
                             onClick={() => markSentMut.mutate()}
                           >
-                            <Mail className="mr-1.5 h-3.5 w-3.5" />
-                            Send Certificate via Mail App &amp; Mark Sent
+                            <Mail className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+                            <span>Send Certificate via Mail App &amp; Mark Sent</span>
                           </a>
                         </Button>
                       </div>
@@ -975,14 +1286,14 @@ function AdminEnquiryDialog({
                       e.preventDefault();
                       certMut.mutate();
                     }}
-                    className="space-y-3 rounded-lg border border-slate-200 bg-white p-4"
+                    className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4"
                   >
                     <h3 className="text-sm font-semibold text-slate-900">
                       Issue Official Verifiable Certificate
                     </h3>
 
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="space-y-1 sm:col-span-2">
+                    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                      <div className="min-w-0 space-y-1 sm:col-span-2">
                         <Label htmlFor="cert-title">Certificate Title</Label>
                         <Input
                           id="cert-title"
@@ -990,9 +1301,10 @@ function AdminEnquiryDialog({
                           value={certTitle}
                           onChange={(e) => setCertTitle(e.target.value)}
                           placeholder="Startup & Entrepreneurial Training Completion"
+                          className="h-11 sm:h-9"
                         />
                       </div>
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-1">
                         <Label htmlFor="cert-type">Credential Type</Label>
                         <Input
                           id="cert-type"
@@ -1000,18 +1312,20 @@ function AdminEnquiryDialog({
                           value={certType}
                           onChange={(e) => setCertType(e.target.value)}
                           placeholder="Training / Internship / Completion"
+                          className="h-11 sm:h-9"
                         />
                       </div>
-                      <div className="space-y-1">
+                      <div className="min-w-0 space-y-1">
                         <Label htmlFor="cert-program">Program / Service</Label>
                         <Input
                           id="cert-program"
                           value={certProgram}
                           onChange={(e) => setCertProgram(e.target.value)}
                           placeholder="Startup & Entrepreneurial Support"
+                          className="h-11 sm:h-9"
                         />
                       </div>
-                      <div className="space-y-1 sm:col-span-2">
+                      <div className="min-w-0 space-y-1 sm:col-span-2">
                         <Label htmlFor="cert-desc">Notes / Achievements (optional)</Label>
                         <Textarea
                           id="cert-desc"
@@ -1023,29 +1337,39 @@ function AdminEnquiryDialog({
                       </div>
                     </div>
 
-                    <Button type="submit" disabled={certMut.isPending}>
-                      <Award className="mr-1.5 h-4 w-4" />
-                      {certMut.isPending
-                        ? "Issuing Certificate..."
-                        : `Issue & Mail Certificate to ${enquiry.certificate_email || enquiry.email}`}
+                    <Button
+                      type="submit"
+                      disabled={certMut.isPending}
+                      className="h-auto min-h-[44px] w-full whitespace-normal break-all py-2.5 text-center sm:w-auto"
+                    >
+                      <Award className="mr-1.5 h-4 w-4 shrink-0" />
+                      <span className="min-w-0">
+                        {certMut.isPending
+                          ? "Issuing Certificate..."
+                          : `Issue & Mail Certificate to ${enquiry.certificate_email || enquiry.email}`}
+                      </span>
                     </Button>
                   </form>
                 )}
               </TabsContent>
             </Tabs>
 
-            <DialogFooter className="mt-4 gap-2 border-t border-slate-200 pt-4 sm:justify-between">
+            <DialogFooter className="mt-4 flex-col-reverse gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-between">
               <Button
                 type="button"
                 variant="outline"
-                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                className="min-h-[44px] w-full text-red-600 hover:bg-red-50 hover:text-red-700 sm:min-h-0 sm:w-auto"
                 disabled={deleting}
                 onClick={() => onDelete(enquiry.id)}
               >
                 <Trash2 className="mr-1.5 h-4 w-4" />
                 Delete Enquiry
               </Button>
-              <Button type="button" onClick={onClose}>
+              <Button
+                type="button"
+                onClick={onClose}
+                className="min-h-[44px] w-full sm:min-h-0 sm:w-auto"
+              >
                 Close
               </Button>
             </DialogFooter>

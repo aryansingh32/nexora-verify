@@ -67,8 +67,7 @@ export function SiteFooter() {
             </li>
             <li>
               <Link
-                to="/"
-                hash="startup-support"
+                to="/startup-guide"
                 className="inline-block py-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
               >
                 Startup Guide &amp; Training
@@ -96,7 +95,7 @@ export function SiteFooter() {
                     search={{ redirect: "/my-enquiries" }}
                     className="inline-block py-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    Client Sign In
+                    Sign In
                   </Link>
                 </li>
               ))}

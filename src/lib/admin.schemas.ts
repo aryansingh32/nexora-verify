@@ -53,7 +53,8 @@ export const statusSchema = z.object({
 
 export const enquiryFeeSchema = z.object({
   id: z.string().uuid(),
-  feeAmount: z.number().min(0).max(1000000),
+  mode: z.enum(["course_default", "global", "custom", "clear"]).default("custom"),
+  feeAmount: z.number().min(0).max(1000000).optional(),
   upiId: z.string().trim().max(120).optional().or(z.literal("")),
   customQrUrl: z.string().trim().max(350000).optional().or(z.literal("")),
   paymentNote: z.string().trim().max(160).optional().or(z.literal("")),

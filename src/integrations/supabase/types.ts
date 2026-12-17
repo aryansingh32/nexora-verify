@@ -87,12 +87,14 @@ export type Database = {
       }
       contact_submissions: {
         Row: {
+          branch_name?: string | null
           budget: string | null
           certificate_email: string | null
           certificate_email_verified: boolean
           certificate_id: string | null
           certificate_sent_at: string | null
           company: string | null
+          course_name?: string | null
           created_at: string
           custom_qr_url: string | null
           email: string
@@ -115,12 +117,14 @@ export type Database = {
           utr_submitted_at: string | null
         }
         Insert: {
+          branch_name?: string | null
           budget?: string | null
           certificate_email?: string | null
           certificate_email_verified?: boolean
           certificate_id?: string | null
           certificate_sent_at?: string | null
           company?: string | null
+          course_name?: string | null
           created_at?: string
           custom_qr_url?: string | null
           email: string
@@ -143,12 +147,14 @@ export type Database = {
           utr_submitted_at?: string | null
         }
         Update: {
+          branch_name?: string | null
           budget?: string | null
           certificate_email?: string | null
           certificate_email_verified?: boolean
           certificate_id?: string | null
           certificate_sent_at?: string | null
           company?: string | null
+          course_name?: string | null
           created_at?: string
           custom_qr_url?: string | null
           email?: string
@@ -247,7 +253,6 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          custom_qr_url?: string | null
           email?: string
           holder_type?: string
           id?: string
@@ -256,6 +261,110 @@ export type Database = {
           phone?: string | null
           photo_url?: string | null
           status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      payment_settings: {
+        Row: {
+          custom_qr_url: string | null
+          default_fee_amount: number | null
+          id: string
+          payment_note: string | null
+          updated_at: string
+          upi_id: string | null
+        }
+        Insert: {
+          custom_qr_url?: string | null
+          default_fee_amount?: number | null
+          id?: string
+          payment_note?: string | null
+          updated_at?: string
+          upi_id?: string | null
+        }
+        Update: {
+          custom_qr_url?: string | null
+          default_fee_amount?: number | null
+          id?: string
+          payment_note?: string | null
+          updated_at?: string
+          upi_id?: string | null
+        }
+        Relationships: []
+      }
+      program_branches: {
+        Row: {
+          course_id: string
+          created_at: string
+          custom_qr_url: string | null
+          fee_amount: number | null
+          id: string
+          is_active: boolean
+          name: string
+          payment_note: string | null
+          sort_order: number
+          updated_at: string
+          upi_id: string | null
+        }
+        Insert: {
+          course_id: string
+          created_at?: string
+          custom_qr_url?: string | null
+          fee_amount?: number | null
+          id?: string
+          is_active?: boolean
+          name: string
+          payment_note?: string | null
+          sort_order?: number
+          updated_at?: string
+          upi_id?: string | null
+        }
+        Update: {
+          course_id?: string
+          created_at?: string
+          custom_qr_url?: string | null
+          fee_amount?: number | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          payment_note?: string | null
+          sort_order?: number
+          updated_at?: string
+          upi_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "program_branches_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "program_courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      program_courses: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          sort_order: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          sort_order?: number
           updated_at?: string
         }
         Relationships: []

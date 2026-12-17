@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MyEnquiriesRouteImport } from './routes/my-enquiries'
 import { Route as SarangRouteImport } from './routes/sarang'
 import { Route as ServicesRouteImport } from './routes/services'
+import { Route as StartupGuideRouteImport } from './routes/startup-guide'
 import { Route as SarangIndexRouteImport } from './routes/sarang/index'
 import { Route as SarangDashboardRouteImport } from './routes/sarang/dashboard'
 import { Route as SarangEnquiriesRouteImport } from './routes/sarang/enquiries'
@@ -64,6 +65,11 @@ const SarangRoute = SarangRouteImport.update({
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
   path: '/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StartupGuideRoute = StartupGuideRouteImport.update({
+  id: '/startup-guide',
+  path: '/startup-guide',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SarangIndexRoute = SarangIndexRouteImport.update({
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/my-enquiries': typeof MyEnquiriesRoute
   '/sarang': typeof SarangRouteWithChildren
   '/services': typeof ServicesRoute
+  '/startup-guide': typeof StartupGuideRoute
   '/sarang/dashboard': typeof SarangDashboardRoute
   '/sarang/enquiries': typeof SarangEnquiriesRoute
   '/sarang/login': typeof SarangLoginRoute
@@ -167,6 +174,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/my-enquiries': typeof MyEnquiriesRoute
   '/services': typeof ServicesRoute
+  '/startup-guide': typeof StartupGuideRoute
   '/sarang/dashboard': typeof SarangDashboardRoute
   '/sarang/enquiries': typeof SarangEnquiriesRoute
   '/sarang/login': typeof SarangLoginRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/my-enquiries': typeof MyEnquiriesRoute
   '/sarang': typeof SarangRouteWithChildren
   '/services': typeof ServicesRoute
+  '/startup-guide': typeof StartupGuideRoute
   '/sarang/dashboard': typeof SarangDashboardRoute
   '/sarang/enquiries': typeof SarangEnquiriesRoute
   '/sarang/login': typeof SarangLoginRoute
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/my-enquiries'
     | '/sarang'
     | '/services'
+    | '/startup-guide'
     | '/sarang/dashboard'
     | '/sarang/enquiries'
     | '/sarang/login'
@@ -238,6 +248,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/my-enquiries'
     | '/services'
+    | '/startup-guide'
     | '/sarang/dashboard'
     | '/sarang/enquiries'
     | '/sarang/login'
@@ -261,6 +272,7 @@ export interface FileRouteTypes {
     | '/my-enquiries'
     | '/sarang'
     | '/services'
+    | '/startup-guide'
     | '/sarang/dashboard'
     | '/sarang/enquiries'
     | '/sarang/login'
@@ -285,6 +297,7 @@ export interface RootRouteChildren {
   MyEnquiriesRoute: typeof MyEnquiriesRoute
   SarangRoute: typeof SarangRouteWithChildren
   ServicesRoute: typeof ServicesRoute
+  StartupGuideRoute: typeof StartupGuideRoute
   VerifyTokenRoute: typeof VerifyTokenRoute
 }
 
@@ -337,6 +350,13 @@ declare module '@tanstack/react-router' {
       path: '/services'
       fullPath: '/services'
       preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/startup-guide': {
+      id: '/startup-guide'
+      path: '/startup-guide'
+      fullPath: '/startup-guide'
+      preLoaderRoute: typeof StartupGuideRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sarang/': {
@@ -483,6 +503,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyEnquiriesRoute: MyEnquiriesRoute,
   SarangRoute: SarangRouteWithChildren,
   ServicesRoute: ServicesRoute,
+  StartupGuideRoute: StartupGuideRoute,
   VerifyTokenRoute: VerifyTokenRoute,
 }
 export const routeTree = rootRouteImport

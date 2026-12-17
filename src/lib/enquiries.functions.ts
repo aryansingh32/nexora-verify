@@ -37,6 +37,9 @@ export interface ClientEnquiryRecord {
   service: string | null;
   budget: string | null;
   message: string;
+  enquiry_type?: string | null;
+  course_name?: string | null;
+  branch_name?: string | null;
   user_id: string | null;
   status: string;
   fee_amount: number | null;
@@ -126,6 +129,9 @@ export const getMyEnquiries = createServerFn({ method: "POST" })
         ...row,
         fee_amount: row.fee_amount != null ? Number(row.fee_amount) : null,
         custom_qr_url: (row as unknown as { custom_qr_url?: string | null }).custom_qr_url ?? null,
+        enquiry_type: (row as unknown as { enquiry_type?: string | null }).enquiry_type ?? null,
+        course_name: (row as unknown as { course_name?: string | null }).course_name ?? null,
+        branch_name: (row as unknown as { branch_name?: string | null }).branch_name ?? null,
         certificate: cert,
         messages: msgs,
       };

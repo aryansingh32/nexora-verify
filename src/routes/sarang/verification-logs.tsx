@@ -67,7 +67,7 @@ function VerificationLogsPage() {
   };
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
+    <div className="min-w-0 w-full p-4 sm:p-6 space-y-4 sm:space-y-6 max-w-6xl mx-auto">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
           Verification Logs
@@ -77,20 +77,27 @@ function VerificationLogsPage() {
         </p>
       </div>
 
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200">
-        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-4 justify-between items-center bg-slate-50/50">
+      <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden min-w-0">
+        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-3 sm:gap-4 justify-between sm:items-center bg-slate-50/50">
           <div className="relative w-full sm:w-96">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"
+              aria-hidden="true"
+            />
             <Input
               placeholder="Search by certificate number..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 bg-white"
+              aria-label="Search verification logs by certificate number"
+              className="pl-9 h-11 sm:h-9 bg-white"
             />
           </div>
           <div className="w-full sm:w-48">
             <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger className="bg-white">
+              <SelectTrigger
+                aria-label="Filter verification logs by result"
+                className="bg-white h-11 sm:h-9"
+              >
                 <SelectValue placeholder="Result" />
               </SelectTrigger>
               <SelectContent>
@@ -104,7 +111,59 @@ function VerificationLogsPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile card list */}
+        <div className="md:hidden divide-y divide-slate-200">
+          {isLoading ? (
+            Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-6 w-16 rounded-full" />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-3.5 w-36" />
+                  <Skeleton className="h-3.5 w-24" />
+                </div>
+              </div>
+            ))
+          ) : data?.rows.length === 0 ? (
+            <div className="p-8 text-center text-sm text-slate-500">
+              No verification logs found.
+            </div>
+          ) : (
+            data?.rows.map((log) => (
+              <div key={log.id} className="p-4 space-y-2">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-mono text-sm font-semibold text-slate-900 break-all min-w-0 flex-1">
+                    {log.certificate_number || "—"}
+                  </p>
+                  <Badge
+                    variant="secondary"
+                    className={`shrink-0 ${getResultBadgeColor(log.result)}`}
+                  >
+                    {log.result}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-slate-500">
+                  <span>
+                    {format(new Date(log.verified_at), "MMM d, yyyy HH:mm:ss")}
+                  </span>
+                  <span className="font-mono text-slate-500 break-all">
+                    Hash: {log.client_hash ? log.client_hash.slice(0, 16) + "…" : "—"}
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop table */}
+        <div
+          className="hidden md:block overflow-x-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="Verification logs table"
+        >
           <Table>
             <TableHeader className="bg-slate-50">
               <TableRow>
