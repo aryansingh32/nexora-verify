@@ -1,8 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHero, SiteLayout } from "@/components/site/SiteLayout";
-import { SERVICES } from "@/lib/company";
+import {
+  FALLBACK_CATALOG_SERVICES,
+  getPublicServicesCatalog,
+} from "@/lib/services.functions";
 
 export const Route = createFileRoute("/services")({
   head: () => ({
@@ -25,6 +29,14 @@ export const Route = createFileRoute("/services")({
 });
 
 function ServicesPage() {
+  const { data } = useQuery({
+    queryKey: ["public-services-catalog"],
+    queryFn: () => getPublicServicesCatalog(),
+    staleTime: 60_000,
+  });
+
+  const catalog = data?.services ?? FALLBACK_CATALOG_SERVICES;
+
   return (
     <SiteLayout>
       <PageHero
@@ -32,7 +44,7 @@ function ServicesPage() {
         lead="Every engagement starts with the operational problem you need solved, not the tooling we want to demo. Below is what we build and what your team receives."
       >
         <div className="mt-8 flex flex-wrap gap-2">
-          {SERVICES.map((s, i) => (
+          {catalog.map((s, i) => (
             <a
               key={s.slug}
               href={`#${s.slug}`}
@@ -48,7 +60,7 @@ function ServicesPage() {
       </PageHero>
 
       <div className="container-page divide-y divide-border">
-        {SERVICES.map((service, i) => (
+        {catalog.map((service, i) => (
           <section
             key={service.slug}
             id={service.slug}
@@ -98,7 +110,7 @@ function ServicesPage() {
                   <div>
                     <h3 className="text-sm font-semibold text-foreground">Example engagements</h3>
                     <ul className="mt-4 space-y-3">
-                      {service.useCases.map((u) => (
+                      {service.use_cases.map((u) => (
                         <li key={u} className="text-sm leading-relaxed text-muted-foreground">
                           {u}
                         </li>

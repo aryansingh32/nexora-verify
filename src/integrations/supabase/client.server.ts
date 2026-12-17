@@ -49,7 +49,8 @@ function getEnvVar(name: string): string | undefined {
 
 function createSupabaseAdminClient() {
   const SUPABASE_URL = getEnvVar('SUPABASE_URL');
-  const SUPABASE_SERVICE_ROLE_KEY = getEnvVar('SUPABASE_SERVICE_ROLE_KEY');
+  const SUPABASE_SERVICE_ROLE_KEY =
+    getEnvVar('SUPABASE_SERVICE_ROLE_KEY') || getEnvVar('SUPABASE_SECRET_KEY');
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     const missing = [

@@ -22,6 +22,7 @@ import { EngineeringWorkbench } from "@/components/site/EngineeringWorkbench";
 import { RevealGroup } from "@/components/site/RevealGroup";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { Button } from "@/components/ui/button";
+import { useAuthSession } from "@/hooks/useAuthSession";
 import { CASE_STUDIES, COMPANY, PROCESS, SERVICES, STATS, WHY_US } from "@/lib/company";
 
 const SERVICE_ICONS = [Code2, Smartphone, Cog, Cloud, LayoutDashboard, Sparkles, Plug, LifeBuoy];
@@ -47,6 +48,8 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
+  const { user, loading: authLoading } = useAuthSession();
+
   return (
     <SiteLayout>
       {/* 1. Light CGI Engineering Hero (Doomsday Gyroscopic Lattice + Vortex Shards) */}
@@ -330,6 +333,11 @@ function HomePage() {
                     <Mail className="size-3.5" aria-hidden="true" /> Email Direct
                   </a>
                 </Button>
+                {!authLoading && user && (
+                  <Button asChild size="sm" variant="secondary" className="h-10">
+                    <Link to="/my-enquiries">My Enquiries</Link>
+                  </Button>
+                )}
               </div>
             </div>
           </div>

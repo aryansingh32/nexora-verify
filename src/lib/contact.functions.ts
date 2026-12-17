@@ -1,6 +1,9 @@
+import { createClient } from "@supabase/supabase-js";
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { COMPANY } from "./company";
+import { getServerEnvVar, sendServerEmail } from "./mailer.server";
 
 export const contactSchema = z.object({
   name: z.string().trim().min(2, "Please enter your name").max(100),
@@ -10,23 +13,18 @@ export const contactSchema = z.object({
   service: z.string().trim().max(120).optional().or(z.literal("")),
   budget: z.string().trim().max(60).optional().or(z.literal("")),
   message: z.string().trim().min(20, "Please give us at least a couple of sentences").max(2000),
+  accessToken: z.string().optional(),
 });
 
 export type ContactInput = z.infer<typeof contactSchema>;
 
 export interface SubmitEnquiryResult {
   ok: true;
+  enquiryId?: string;
   dbSaved: boolean;
+  schemaReady: boolean;
   autoEmailSent: boolean;
   provider?: string;
-}
-
-function getEnvVar(name: string): string | undefined {
-  if (typeof process !== "undefined" && process.env[name]) {
-    return process.env[name];
-  }
-  const cfEnv = (globalThis as unknown as { __env__?: Record<string, string> }).__env__;
-  return cfEnv?.[name];
 }
 
 function buildPlainText(data: ContactInput): string {
@@ -43,201 +41,295 @@ function buildPlainText(data: ContactInput): string {
   ].join("\n");
 }
 
-async function saveEnquiryToSupabase(data: ContactInput): Promise<boolean> {
-  const url = getEnvVar("SUPABASE_URL") || getEnvVar("VITE_SUPABASE_URL");
-  if (!url) return false;
+async function resolveVerifiedUserId(
+  url: string,
+  publishableKey: string | undefined,
+  explicitToken?: string,
+): Promise<{ userId: string | null; token: string | null }> {
+  let token = explicitToken?.trim() || "";
+  if (!token) {
+    try {
+      const request = getRequest();
+      const authHeader = request?.headers?.get("authorization");
+      if (authHeader?.startsWith("Bearer ")) {
+        token = authHeader.slice(7).trim();
+      } else {
+        const cookieHeader = request?.headers?.get("cookie") || "";
+        const match = cookieHeader
+          .split(";")
+          .map((p) => p.trim())
+          .find((p) => p.startsWith("nexora_access_token="));
+        if (match) {
+          token = decodeURIComponent(match.slice("nexora_access_token=".length));
+        }
+      }
+    } catch {
+      // Request headers may not be available in all contexts
+    }
+  }
 
-  const payload = {
+  if (!token || token.split(".").length !== 3 || !publishableKey) {
+    return { userId: null, token: null };
+  }
+
+  try {
+    const verifier = createClient(url, publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await verifier.auth.getClaims(token);
+    if (!error && data?.claims?.sub) {
+      return { userId: String(data.claims.sub), token };
+    }
+  } catch (err) {
+    console.warn("[contact] Unable to verify user JWT:", err);
+  }
+  return { userId: null, token: null };
+}
+
+interface ServicePaymentDefaults {
+  fee_amount?: number | null;
+  upi_id?: string | null;
+  custom_qr_url?: string | null;
+  payment_note?: string | null;
+}
+
+async function lookupServicePaymentDefaults(
+  url: string,
+  apiKey: string | undefined,
+  serviceTitle?: string,
+): Promise<ServicePaymentDefaults | null> {
+  if (!apiKey || !serviceTitle?.trim()) return null;
+  try {
+    const q = new URLSearchParams({
+      select: "default_fee_amount,upi_id,custom_qr_url,payment_note,is_active",
+      title: `ilike.${serviceTitle.trim()}`,
+      is_active: "eq.true",
+      limit: "1",
+    });
+    const res = await fetch(`${url}/rest/v1/services?${q.toString()}`, {
+      headers: { apikey: apiKey },
+    });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{
+      default_fee_amount: number | null;
+      upi_id: string | null;
+      custom_qr_url: string | null;
+      payment_note: string | null;
+    }>;
+    const row = rows[0];
+    if (!row) return null;
+    const hasFee = row.default_fee_amount != null && Number(row.default_fee_amount) > 0;
+    const hasQr = Boolean(row.custom_qr_url) || Boolean(row.upi_id && hasFee);
+    if (!hasFee && !hasQr) return null;
+    return {
+      fee_amount: hasFee ? Number(row.default_fee_amount) : null,
+      upi_id: row.upi_id,
+      custom_qr_url: row.custom_qr_url,
+      payment_note: row.payment_note,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function postEnquiryRow(
+  url: string,
+  apiKey: string,
+  bearerToken: string | null,
+  payload: Record<string, unknown>,
+  returnRepresentation: boolean,
+): Promise<{ ok: boolean; status: number; errText: string; id?: string }> {
+  const headers: Record<string, string> = {
+    apikey: apiKey,
+    "Content-Type": "application/json",
+    Prefer: returnRepresentation ? "return=representation" : "return=minimal",
+  };
+  if (bearerToken) {
+    headers["Authorization"] = `Bearer ${bearerToken}`;
+  } else if (!apiKey.startsWith("sb_")) {
+    headers["Authorization"] = `Bearer ${apiKey}`;
+  }
+
+  const res = await fetch(`${url}/rest/v1/contact_submissions`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+
+  if (res.ok) {
+    if (returnRepresentation) {
+      const json = (await res.json().catch(() => null)) as Array<{ id?: string }> | null;
+      const insertedId = json?.[0]?.id;
+      return {
+        ok: true,
+        status: res.status,
+        errText: "",
+        ...(insertedId ? { id: insertedId } : {}),
+      };
+    }
+    return { ok: true, status: res.status, errText: "" };
+  }
+
+  const errText = await res.text().catch(() => "");
+  return { ok: false, status: res.status, errText };
+}
+
+async function saveEnquiryToSupabase(
+  data: ContactInput,
+): Promise<{ dbSaved: boolean; schemaReady: boolean; enquiryId?: string }> {
+  const url = getServerEnvVar("SUPABASE_URL") || getServerEnvVar("VITE_SUPABASE_URL");
+  if (!url) return { dbSaved: false, schemaReady: false };
+
+  const publishableKey =
+    getServerEnvVar("SUPABASE_PUBLISHABLE_KEY") ||
+    getServerEnvVar("VITE_SUPABASE_PUBLISHABLE_KEY");
+  const serviceKey =
+    getServerEnvVar("SUPABASE_SERVICE_ROLE_KEY") || getServerEnvVar("SUPABASE_SECRET_KEY");
+
+  const [{ userId, token }, servicePayment] = await Promise.all([
+    resolveVerifiedUserId(url, publishableKey, data.accessToken),
+    lookupServicePaymentDefaults(url, publishableKey, data.service),
+  ]);
+
+  const basePayload = {
     name: data.name,
     company: data.company || null,
-    email: data.email,
+    email: data.email.toLowerCase(),
     phone: data.phone || null,
     service: data.service || null,
     budget: data.budget || null,
     message: data.message,
   };
 
-  const keys = [
-    getEnvVar("SUPABASE_SERVICE_ROLE_KEY"),
-    getEnvVar("SUPABASE_PUBLISHABLE_KEY"),
-    getEnvVar("VITE_SUPABASE_PUBLISHABLE_KEY"),
-  ].filter((k): k is string => Boolean(k));
+  const hasAutoPayment = Boolean(servicePayment);
+  const extendedPayload = {
+    ...basePayload,
+    user_id: userId,
+    status: hasAutoPayment ? "payment_pending" : "submitted",
+    payment_status: hasAutoPayment ? "pending" : "none",
+    certificate_email: data.email.toLowerCase(),
+    certificate_email_verified: false,
+    ...(servicePayment
+      ? {
+          fee_amount: servicePayment.fee_amount ?? null,
+          upi_id: servicePayment.upi_id ?? null,
+          custom_qr_url: servicePayment.custom_qr_url ?? null,
+          payment_note: servicePayment.payment_note ?? null,
+        }
+      : {}),
+  };
 
-  for (const apiKey of keys) {
+  const attempts: Array<{ apiKey: string; bearer: string | null; canRead: boolean }> = [];
+  if (token && publishableKey && userId) {
+    attempts.push({ apiKey: publishableKey, bearer: token, canRead: true });
+  }
+  if (serviceKey) {
+    attempts.push({ apiKey: serviceKey, bearer: null, canRead: true });
+  }
+  if (publishableKey) {
+    attempts.push({ apiKey: publishableKey, bearer: null, canRead: false });
+  }
+
+  for (const attempt of attempts) {
     try {
-      const headers: Record<string, string> = {
-        apikey: apiKey,
-        "Content-Type": "application/json",
-        Prefer: "return=minimal",
-      };
-      // Legacy JWT keys use Bearer auth; opaque sb_secret_ / sb_publishable_ keys use apikey only.
-      if (!apiKey.startsWith("sb_")) {
-        headers.Authorization = `Bearer ${apiKey}`;
+      const res = await postEnquiryRow(
+        url,
+        attempt.apiKey,
+        attempt.bearer,
+        extendedPayload,
+        attempt.canRead,
+      );
+      if (res.ok) {
+        return {
+          dbSaved: true,
+          schemaReady: true,
+          ...(res.id ? { enquiryId: res.id } : {}),
+        };
       }
 
-      const res = await fetch(`${url}/rest/v1/contact_submissions`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(payload),
-      });
+      // Retry without custom_qr_url in case only the first migration ran
+      if (res.status === 400 && res.errText.includes("custom_qr_url")) {
+        const withoutCustomQr = { ...extendedPayload } as Record<string, unknown>;
+        delete withoutCustomQr["custom_qr_url"];
+        const midRes = await postEnquiryRow(
+          url,
+          attempt.apiKey,
+          attempt.bearer,
+          withoutCustomQr,
+          attempt.canRead,
+        );
+        if (midRes.ok) {
+          return {
+            dbSaved: true,
+            schemaReady: true,
+            ...(midRes.id ? { enquiryId: midRes.id } : {}),
+          };
+        }
+      }
 
-      if (res.ok) return true;
-      const errText = await res.text().catch(() => "");
-      console.warn(`[contact] Supabase insert failed (${res.status}):`, errText);
+      if (
+        res.status === 400 &&
+        (res.errText.includes("column") || res.errText.includes("PGRST204"))
+      ) {
+        const fallbackRes = await postEnquiryRow(
+          url,
+          attempt.apiKey,
+          attempt.bearer,
+          basePayload,
+          attempt.canRead,
+        );
+        if (fallbackRes.ok) {
+          return {
+            dbSaved: true,
+            schemaReady: false,
+            ...(fallbackRes.id ? { enquiryId: fallbackRes.id } : {}),
+          };
+        }
+      }
+
+      console.warn(`[contact] Supabase insert failed (${res.status}):`, res.errText);
     } catch (err) {
       console.warn("[contact] Supabase insert error:", err);
     }
   }
 
-  return false;
-}
-
-async function tryServerAutoEmail(
-  data: ContactInput,
-): Promise<{ sent: boolean; provider?: string }> {
-  const recipient = COMPANY.email;
-  const subject = `New Enquiry from ${data.name}${data.service ? ` (${data.service})` : ""}`;
-  const text = buildPlainText(data);
-
-  // 1. Cloudflare Email Sending binding (if configured)
-  const cfEnv = (
-    globalThis as unknown as {
-      __env__?: {
-        EMAIL?: { send?: (msg: unknown) => Promise<void> };
-      };
-    }
-  ).__env__;
-  if (cfEnv?.EMAIL?.send) {
-    try {
-      await cfEnv.EMAIL.send({
-        to: [{ email: recipient }],
-        from: {
-          email: getEnvVar("RESEND_FROM_EMAIL") || `noreply@${new URL(getEnvVar("SITE_URL") || "https://nexoradigitalsolutions.pages.dev").hostname}`,
-          name: "Nexora Digital Solutions",
-        },
-        replyTo: { email: data.email, name: data.name },
-        subject,
-        text,
-      });
-      return { sent: true, provider: "cloudflare-email" };
-    } catch (err) {
-      console.error("[contact] Cloudflare EMAIL binding failed:", err);
-    }
-  }
-
-  // 2. Resend API
-  const resendKey = getEnvVar("RESEND_API_KEY");
-  if (resendKey) {
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: getEnvVar("RESEND_FROM_EMAIL") || "NexoraVerify <onboarding@resend.dev>",
-          to: [recipient],
-          reply_to: data.email,
-          subject,
-          text,
-        }),
-      });
-      if (res.ok) return { sent: true, provider: "resend" };
-      console.error("[contact] Resend failed:", res.status, await res.text().catch(() => ""));
-    } catch (err) {
-      console.error("[contact] Resend error:", err);
-    }
-  }
-
-  // 3. Brevo (Sendinblue) API
-  const brevoKey = getEnvVar("BREVO_API_KEY");
-  if (brevoKey) {
-    try {
-      const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-        method: "POST",
-        headers: {
-          "api-key": brevoKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          sender: { name: "Nexora Website", email: recipient },
-          to: [{ email: recipient, name: "Nexora Digital Solutions" }],
-          replyTo: { email: data.email, name: data.name },
-          subject,
-          textContent: text,
-        }),
-      });
-      if (res.ok) return { sent: true, provider: "brevo" };
-      console.error("[contact] Brevo failed:", res.status, await res.text().catch(() => ""));
-    } catch (err) {
-      console.error("[contact] Brevo error:", err);
-    }
-  }
-
-  // 4. Web3Forms API
-  const web3FormsKey = getEnvVar("WEB3FORMS_ACCESS_KEY");
-  if (web3FormsKey) {
-    try {
-      const res = await fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          access_key: web3FormsKey,
-          subject,
-          from_name: data.name,
-          replyto: data.email,
-          ...data,
-        }),
-      });
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean };
-      if (res.ok && json.success === true) return { sent: true, provider: "web3forms" };
-      console.error("[contact] Web3Forms failed:", res.status, json);
-    } catch (err) {
-      console.error("[contact] Web3Forms error:", err);
-    }
-  }
-
-  // 5. Custom webhook / Formspree endpoint
-  const webhookUrl = getEnvVar("FORMSPREE_ENDPOINT") || getEnvVar("ENQUIRY_WEBHOOK_URL");
-  if (webhookUrl) {
-    try {
-      const res = await fetch(webhookUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({ ...data, _subject: subject, to: recipient }),
-      });
-      if (res.ok) return { sent: true, provider: "webhook" };
-      console.error("[contact] Webhook failed:", res.status);
-    } catch (err) {
-      console.error("[contact] Webhook error:", err);
-    }
-  }
-
-  return { sent: false };
+  return { dbSaved: false, schemaReady: false };
 }
 
 export const submitEnquiry = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => contactSchema.parse(data))
   .handler(async ({ data }): Promise<SubmitEnquiryResult> => {
-    const [dbSaved, mailResult] = await Promise.all([
+    const subject = `New Enquiry from ${data.name}${data.service ? ` (${data.service})` : ""}`;
+    const [saveResult, mailResult] = await Promise.all([
       saveEnquiryToSupabase(data),
-      tryServerAutoEmail(data),
+      sendServerEmail({
+        to: COMPANY.email,
+        toName: COMPANY.shortName,
+        replyTo: data.email,
+        replyToName: data.name,
+        subject,
+        text: buildPlainText(data),
+        relayFields: {
+          name: data.name,
+          email: data.email,
+          company: data.company,
+          phone: data.phone,
+          service: data.service,
+          budget: data.budget,
+          message: data.message,
+        },
+      }),
     ]);
 
-    if (!dbSaved && !mailResult.sent) {
+    if (!saveResult.dbSaved && !mailResult.sent) {
       throw new Error("We could not record your enquiry right now. Please try again.");
     }
 
     return {
       ok: true,
-      dbSaved,
+      ...(saveResult.enquiryId ? { enquiryId: saveResult.enquiryId } : {}),
+      dbSaved: saveResult.dbSaved,
+      schemaReady: saveResult.schemaReady,
       autoEmailSent: mailResult.sent,
       ...(mailResult.provider ? { provider: mailResult.provider } : {}),
     };

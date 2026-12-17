@@ -50,3 +50,31 @@ export const statusSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(["active", "inactive"]),
 });
+
+export const enquiryFeeSchema = z.object({
+  id: z.string().uuid(),
+  feeAmount: z.number().min(0).max(1000000),
+  upiId: z.string().trim().max(120).optional().or(z.literal("")),
+  customQrUrl: z.string().trim().max(350000).optional().or(z.literal("")),
+  paymentNote: z.string().trim().max(160).optional().or(z.literal("")),
+});
+
+export const verifyPaymentSchema = z.object({
+  id: z.string().uuid(),
+  approved: z.boolean(),
+  reason: z.string().trim().max(300).optional().or(z.literal("")),
+});
+
+export const adminEnquiryMessageSchema = z.object({
+  id: z.string().uuid(),
+  body: z.string().trim().min(1).max(2000),
+});
+
+export const issueEnquiryCertificateSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().trim().min(3).max(160),
+  certType: z.string().trim().min(2).max(60),
+  program: z.string().trim().max(160).optional().or(z.literal("")),
+  description: z.string().trim().max(1200).optional().or(z.literal("")),
+  siteOrigin: z.string().trim().max(255).optional().or(z.literal("")),
+});

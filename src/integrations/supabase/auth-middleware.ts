@@ -58,18 +58,22 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
     }
 
     const authHeader = request.headers.get('authorization');
+    let token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 
-    if (!authHeader) {
-      throw new Error('Unauthorized: No authorization header provided');
-    }
-
-    if (!authHeader.startsWith('Bearer ')) {
-      throw new Error('Unauthorized: Only Bearer tokens are supported');
-    }
-
-    const token = authHeader.replace('Bearer ', '');
+    // Fallback: read session token from cookie if Authorization header wasn't attached
     if (!token) {
-      throw new Error('Unauthorized: No token provided');
+      const cookieHeader = request.headers.get('cookie') || '';
+      const match = cookieHeader
+        .split(';')
+        .map((p) => p.trim())
+        .find((p) => p.startsWith('nexora_access_token='));
+      if (match) {
+        token = decodeURIComponent(match.slice('nexora_access_token='.length));
+      }
+    }
+
+    if (!token) {
+      throw new Error('Unauthorized: Please sign in to continue');
     }
 
     if (token.split('.').length !== 3) {

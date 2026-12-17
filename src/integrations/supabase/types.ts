@@ -88,42 +88,137 @@ export type Database = {
       contact_submissions: {
         Row: {
           budget: string | null
+          certificate_email: string | null
+          certificate_email_verified: boolean
+          certificate_id: string | null
+          certificate_sent_at: string | null
           company: string | null
           created_at: string
+          custom_qr_url: string | null
           email: string
+          fee_amount: number | null
           id: string
           message: string
           name: string
+          payment_failure_reason: string | null
+          payment_note: string | null
+          payment_status: string
+          payment_verified_at: string | null
           phone: string | null
           service: string | null
+          status: string
+          updated_at: string
+          upi_id: string | null
+          user_id: string | null
+          utr_number: string | null
+          utr_submitted_at: string | null
         }
         Insert: {
           budget?: string | null
+          certificate_email?: string | null
+          certificate_email_verified?: boolean
+          certificate_id?: string | null
+          certificate_sent_at?: string | null
           company?: string | null
           created_at?: string
+          custom_qr_url?: string | null
           email: string
+          fee_amount?: number | null
           id?: string
           message: string
           name: string
+          payment_failure_reason?: string | null
+          payment_note?: string | null
+          payment_status?: string
+          payment_verified_at?: string | null
           phone?: string | null
           service?: string | null
+          status?: string
+          updated_at?: string
+          upi_id?: string | null
+          user_id?: string | null
+          utr_number?: string | null
+          utr_submitted_at?: string | null
         }
         Update: {
           budget?: string | null
+          certificate_email?: string | null
+          certificate_email_verified?: boolean
+          certificate_id?: string | null
+          certificate_sent_at?: string | null
           company?: string | null
           created_at?: string
+          custom_qr_url?: string | null
           email?: string
+          fee_amount?: number | null
           id?: string
           message?: string
           name?: string
+          payment_failure_reason?: string | null
+          payment_note?: string | null
+          payment_status?: string
+          payment_verified_at?: string | null
           phone?: string | null
           service?: string | null
+          status?: string
+          updated_at?: string
+          upi_id?: string | null
+          user_id?: string | null
+          utr_number?: string | null
+          utr_submitted_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "contact_submissions_certificate_id_fkey"
+            columns: ["certificate_id"]
+            isOneToOne: false
+            referencedRelation: "certificates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      enquiry_messages: {
+        Row: {
+          body: string
+          created_at: string
+          enquiry_id: string
+          id: string
+          sender_id: string | null
+          sender_name: string
+          sender_role: string
+        }
+        Insert: {
+          body: string
+          created_at?: string
+          enquiry_id: string
+          id?: string
+          sender_id?: string | null
+          sender_name: string
+          sender_role: string
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          enquiry_id?: string
+          id?: string
+          sender_id?: string | null
+          sender_name?: string
+          sender_role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "enquiry_messages_enquiry_id_fkey"
+            columns: ["enquiry_id"]
+            isOneToOne: false
+            referencedRelation: "contact_submissions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       holders: {
         Row: {
           created_at: string
+          custom_qr_url: string | null
           email: string
           holder_type: string
           id: string
@@ -136,6 +231,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          custom_qr_url?: string | null
           email: string
           holder_type?: string
           id?: string
@@ -148,6 +244,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          custom_qr_url?: string | null
           email?: string
           holder_type?: string
           id?: string
@@ -157,6 +254,63 @@ export type Database = {
           photo_url?: string | null
           status?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      services: {
+        Row: {
+          created_at: string
+          custom_qr_url: string | null
+          default_fee_amount: number | null
+          deliverables: string[]
+          id: string
+          is_active: boolean
+          payment_note: string | null
+          slug: string
+          solves: string
+          sort_order: number
+          summary: string
+          tags: string[]
+          title: string
+          updated_at: string
+          upi_id: string | null
+          use_cases: string[]
+        }
+        Insert: {
+          created_at?: string
+          custom_qr_url?: string | null
+          default_fee_amount?: number | null
+          deliverables?: string[]
+          id?: string
+          is_active?: boolean
+          payment_note?: string | null
+          slug: string
+          solves?: string
+          sort_order?: number
+          summary?: string
+          tags?: string[]
+          title: string
+          updated_at?: string
+          upi_id?: string | null
+          use_cases?: string[]
+        }
+        Update: {
+          created_at?: string
+          custom_qr_url?: string | null
+          default_fee_amount?: number | null
+          deliverables?: string[]
+          id?: string
+          is_active?: boolean
+          payment_note?: string | null
+          slug?: string
+          solves?: string
+          sort_order?: number
+          summary?: string
+          tags?: string[]
+          title?: string
+          updated_at?: string
+          upi_id?: string | null
+          use_cases?: string[]
         }
         Relationships: []
       }

@@ -1,9 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { Mail, MapPin } from "lucide-react";
+import { useAuthSession } from "@/hooks/useAuthSession";
 import { COMPANY, SERVICES } from "@/lib/company";
 import { Logo } from "./Logo";
 
 export function SiteFooter() {
+  const { user, loading: authLoading } = useAuthSession();
+
   return (
     <footer className="border-t border-border bg-surface">
       <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
@@ -76,6 +79,27 @@ export function SiteFooter() {
                 Contact &amp; Enquiries
               </Link>
             </li>
+            {!authLoading &&
+              (user ? (
+                <li>
+                  <Link
+                    to="/my-enquiries"
+                    className="inline-block py-0.5 text-sm font-semibold text-primary hover:underline"
+                  >
+                    My Enquiries
+                  </Link>
+                </li>
+              ) : (
+                <li>
+                  <Link
+                    to="/login"
+                    search={{ redirect: "/my-enquiries" }}
+                    className="inline-block py-0.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    Client Sign In
+                  </Link>
+                </li>
+              ))}
           </ul>
         </div>
       </div>
