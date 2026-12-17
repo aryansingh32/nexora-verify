@@ -9,6 +9,12 @@ import { toast } from 'sonner';
 import { Eye, EyeOff, Loader2, Lock } from 'lucide-react';
 
 export const Route = createFileRoute('/sarang/login')({
+  head: () => ({
+    meta: [
+      { name: 'robots', content: 'noindex, nofollow, noarchive' },
+      { title: 'Sign In' },
+    ],
+  }),
   component: AdminLogin,
 });
 

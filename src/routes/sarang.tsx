@@ -5,6 +5,12 @@ import { LayoutDashboard, Users, Award, QrCode, ClipboardList, LogOut, Menu } fr
 import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute('/sarang')({
+  head: () => ({
+    meta: [
+      { name: 'robots', content: 'noindex, nofollow, noarchive' },
+      { title: 'Console' },
+    ],
+  }),
   component: AdminLayout,
 });
 

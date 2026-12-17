@@ -32,6 +32,18 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
+      const url = new URL(request.url);
+
+      if (url.pathname === "/sarang" || url.pathname.startsWith("/sarang/")) {
+        const headers = new Headers(response.headers);
+        headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+        headers.set("Cache-Control", "no-store, private");
+        return new Response(response.body, {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+        });
+      }
       
       if (response.status >= 500) {
           const contentType = response.headers.get("content-type") ?? "";
