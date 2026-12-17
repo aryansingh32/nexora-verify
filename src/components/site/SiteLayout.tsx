@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AmbientMesh } from "./AmbientMesh";
 import { SiteHeader } from "./SiteHeader";
 import { SiteFooter } from "./SiteFooter";
 
@@ -13,29 +14,24 @@ export function SiteLayout({ children }: { children: ReactNode }) {
 }
 
 export function PageHero({
-  eyebrow,
   title,
   lead,
   children,
 }: {
-  eyebrow: string;
   title: string;
   lead: string;
   children?: ReactNode;
 }) {
   return (
-    <section className="relative overflow-hidden border-b border-border">
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{ backgroundImage: "var(--gradient-halo)" }}
-        aria-hidden="true"
-      />
-      <div className="container-page relative py-16 md:py-24">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{eyebrow}</p>
-        <h1 className="mt-4 max-w-3xl text-4xl font-semibold leading-[1.08] text-foreground md:text-5xl">
+    <section className="relative overflow-hidden border-b border-border bg-surface text-foreground day-grid-bg">
+      <AmbientMesh density={38} variant="constellation" />
+      <div className="container-page relative py-14 sm:py-18 md:py-24">
+        <h1 className="reveal max-w-3xl text-3xl font-semibold leading-[1.08] text-foreground sm:text-4xl md:text-5xl">
           {title}
         </h1>
-        <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">{lead}</p>
+        <p className="reveal reveal-delay-1 mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          {lead}
+        </p>
         {children}
       </div>
     </section>

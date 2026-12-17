@@ -19,7 +19,6 @@ function AdminLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [initializing, setInitializing] = useState(true);
 
   useEffect(() => {
     const init = async () => {
@@ -32,8 +31,6 @@ function AdminLogin() {
         await ensureDemoAdmin();
       } catch (error) {
         console.error('Error during init:', error);
-      } finally {
-        setInitializing(false);
       }
     };
     init();
@@ -65,14 +62,6 @@ function AdminLogin() {
       setLoading(false);
     }
   };
-
-  if (initializing) {
-    return (
-      <main className="min-h-screen flex items-center justify-center bg-slate-50">
-        <Loader2 className="h-7 w-7 animate-spin text-slate-700" aria-label="Checking session" />
-      </main>
-    );
-  }
 
   return (
     <main className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">

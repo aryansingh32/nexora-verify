@@ -4,7 +4,7 @@ export const COMPANY = {
   tagline: "Digital solutions engineered for the way your business works.",
   description:
     "Nexora Digital Solutions Private Limited helps businesses transform operations, customer experiences, and digital workflows through thoughtfully engineered technology solutions.",
-  email: "hello@nexoradigitalsolutions.in",
+  email: "info.nexoradigitalsolution@gmail.com",
   phone: "+91 00000 00000",
   address: "Noida, Uttar Pradesh, India",
   hours: "Monday–Saturday, 10:00 AM–6:30 PM",
@@ -134,7 +134,10 @@ export const SERVICES = [
   },
 ] as const;
 
-export const SERVICE_NAMES = SERVICES.map((s) => s.title);
+export const SERVICE_NAMES = [
+  ...SERVICES.map((s) => s.title),
+  "Startup & Entrepreneurial Guide, Training & Support",
+] as const;
 
 export const STATS = [
   { value: "50+", label: "Projects Delivered" },

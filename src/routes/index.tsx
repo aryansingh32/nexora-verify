@@ -1,8 +1,9 @@
-import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
+  ArrowUpRight,
   Boxes,
+  CheckCircle2,
   Cloud,
   Code2,
   Cog,
@@ -10,17 +11,17 @@ import {
   GraduationCap,
   Handshake,
   LayoutDashboard,
+  LifeBuoy,
+  Mail,
   Plug,
-  ShieldCheck,
   Smartphone,
   Sparkles,
-  LifeBuoy,
-  CheckCircle2,
 } from "lucide-react";
-import heroImage from "@/assets/hero-abstract.jpg";
-import { Button } from "@/components/ui/button";
 import { AmbientMesh } from "@/components/site/AmbientMesh";
+import { EngineeringWorkbench } from "@/components/site/EngineeringWorkbench";
+import { RevealGroup } from "@/components/site/RevealGroup";
 import { SiteLayout } from "@/components/site/SiteLayout";
+import { Button } from "@/components/ui/button";
 import { CASE_STUDIES, COMPANY, PROCESS, SERVICES, STATS, WHY_US } from "@/lib/company";
 
 const SERVICE_ICONS = [Code2, Smartphone, Cog, Cloud, LayoutDashboard, Sparkles, Plug, LifeBuoy];
@@ -28,17 +29,17 @@ const SERVICE_ICONS = [Code2, Smartphone, Cog, Cloud, LayoutDashboard, Sparkles,
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Nexora Digital Solutions — Custom Software & Digital Transformation" },
+      { title: "Nexora Digital Solutions — Custom Software, Automation & Startup Support" },
       {
         name: "description",
         content:
-          "Nexora Digital Solutions Private Limited delivers custom software, web and mobile platforms, business automation, cloud and digital transformation for growing businesses.",
+          "Nexora Digital Solutions Private Limited engineers custom software, web and mobile platforms, business automation, cloud infrastructure, and startup guidance & training.",
       },
-      { property: "og:title", content: "Digital solutions built around your business" },
+      { property: "og:title", content: "Software systems built around your business" },
       {
         property: "og:description",
         content:
-          "Custom software, web and mobile apps, automation, cloud and digital transformation from Nexora Digital Solutions Private Limited.",
+          "Custom software, web and mobile platforms, automation, cloud and startup support from Nexora Digital Solutions Private Limited.",
       },
     ],
   }),
@@ -46,354 +47,355 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-
-  const handleHeroPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width - 0.5;
-    const py = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: -py * 6, ry: px * 6 });
-  };
-
-  const resetHeroTilt = () => setTilt({ rx: 0, ry: 0 });
-
   return (
     <SiteLayout>
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-border">
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{ backgroundImage: "var(--gradient-halo)" }}
-          aria-hidden="true"
-        />
-        <AmbientMesh density={44} />
-        <div className="container-page relative grid items-center gap-12 py-16 md:py-24 lg:grid-cols-[1.05fr_1fr]">
-          <div className="reveal">
-            <p className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-[var(--shadow-xs)]">
-              <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
-              {COMPANY.tagline}
-            </p>
-            <h1 className="mt-6 text-4xl font-semibold leading-[1.05] tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-              Digital solutions built <span className="text-gradient">around your business.</span>
+      {/* 1. Light CGI Engineering Hero (Doomsday Gyroscopic Lattice + Vortex Shards) */}
+      <section className="relative overflow-hidden border-b border-border bg-surface text-foreground day-grid-bg">
+        <AmbientMesh density={72} variant="lattice" />
+
+        <div className="container-page relative grid items-center gap-10 py-14 sm:py-18 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14 lg:py-24">
+          <div className="reveal min-w-0">
+            <h1 className="text-4xl font-semibold leading-[1.05] tracking-tight text-foreground sm:text-5xl lg:text-[3.35rem]">
+              Software systems engineered{" "}
+              <span className="text-primary">around your business.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
-              We design and engineer custom software, web and mobile platforms, business automation,
-              cloud infrastructure and end-to-end digital transformation programmes — shaped around how
-              your teams actually work.
+
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              We architect and ship custom software, web and mobile platforms, business automation,
+              and cloud infrastructure — structured around how your teams actually operate.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button asChild size="lg">
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+              <Button asChild size="lg" className="h-11 px-6 font-semibold">
                 <Link to="/contact">
-                  Start a Project <ArrowRight className="size-4" />
+                  Start a Project <ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
               </Button>
-              <Button asChild size="lg" variant="outline">
+              <Button asChild size="lg" variant="outline" className="h-11 bg-card px-6">
                 <Link to="/services">Explore Services</Link>
               </Button>
             </div>
-            <dl className="mt-10 grid max-w-lg grid-cols-2 gap-x-8 gap-y-4 sm:grid-cols-4">
+
+            <dl className="mt-10 grid grid-cols-2 gap-4 border-t border-border pt-7 sm:grid-cols-4 sm:gap-6">
               {STATS.map((s) => (
                 <div key={s.label}>
                   <dt className="sr-only">{s.label}</dt>
-                  <dd className="font-display text-2xl font-semibold text-foreground">{s.value}</dd>
-                  <p className="text-xs leading-snug text-muted-foreground">{s.label}</p>
+                  <dd className="font-mono text-2xl font-semibold tabular-nums text-foreground sm:text-[1.7rem]">
+                    {s.value}
+                  </dd>
+                  <p className="mt-1 text-xs leading-snug text-muted-foreground">{s.label}</p>
                 </div>
               ))}
             </dl>
           </div>
 
-          <div
-            className="reveal relative"
-            onPointerMove={handleHeroPointerMove}
-            onPointerLeave={resetHeroTilt}
-          >
-            <div
-              className="overflow-hidden rounded-2xl border border-border shadow-[var(--shadow-elevated)] transition-transform duration-300 ease-out will-change-transform"
-              style={{
-                transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-              }}
-            >
-              <img
-                src={heroImage}
-                alt="Abstract visualisation of connected digital systems"
-                width={1408}
-                height={1104}
-                className="h-full w-full object-cover"
-              />
-            </div>
-            <div className="surface-card absolute -bottom-6 left-4 hidden w-72 border-slate-200/90 bg-card/95 p-4 backdrop-blur-sm sm:block">
-              <div className="flex items-center justify-between">
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-primary">
-                  // delivery.signal
-                </p>
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-success">
-                  <span className="size-1.5 animate-pulse rounded-full bg-success" aria-hidden="true" />
-                  active
-                </span>
-              </div>
-              <p className="mt-2 font-mono text-xs leading-relaxed text-foreground">
-                sprint: 2w · deploy: continuous · sla: 99.9%
-              </p>
-            </div>
+          <div className="reveal reveal-delay-1 relative min-w-0">
+            <EngineeringWorkbench />
           </div>
         </div>
       </section>
 
-      {/* Trust bar */}
-      <section className="border-b border-border bg-surface">
-        <div className="container-page grid grid-cols-2 gap-6 py-10 md:grid-cols-4">
-          {STATS.map((s) => (
-            <div key={s.label} className="text-center">
-              <p className="font-display text-3xl font-semibold text-foreground md:text-4xl">
-                {s.value}
-              </p>
-              <p className="mt-1 text-sm text-muted-foreground">{s.label}</p>
-            </div>
-          ))}
-
-        </div>
-      </section>
-
-      {/* Services */}
-      <section className="container-page py-20" aria-labelledby="services-heading">
-        <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Capabilities</p>
-          <h2 id="services-heading" className="mt-4 text-3xl font-semibold text-foreground md:text-4xl">
-            Engineering services, end to end
-          </h2>
-          <p className="mt-4 text-muted-foreground">
-            One accountable team across strategy, design, build and long-term support.
-          </p>
-        </div>
-
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {SERVICES.map((service, i) => {
-            const Icon = SERVICE_ICONS[i % SERVICE_ICONS.length]!;
-            return (
-              <Link
-                key={service.slug}
-                to="/services"
-                hash={service.slug}
-                className="surface-card group flex flex-col p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-elevated)]"
-              >
-                <span
-                  className="grid size-10 place-items-center rounded-lg bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
-                  aria-hidden="true"
-                >
-                  <Icon className="size-5" />
-                </span>
-                <h3 className="mt-4 text-base font-semibold text-foreground">{service.title}</h3>
-                <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">
-                  {service.summary}
-                </p>
-                <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
-                  Learn more
-                  <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" />
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Why us */}
-      <section className="border-y border-border bg-surface py-20" aria-labelledby="why-heading">
-        <div className="container-page grid gap-12 lg:grid-cols-[0.9fr_1.1fr]">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Why Nexora</p>
-            <h2 id="why-heading" className="mt-4 text-3xl font-semibold text-foreground md:text-4xl">
-              Built for businesses that need software to hold up
-            </h2>
-            <p className="mt-4 text-muted-foreground">
-              We work as an engineering partner, not a vendor — with the same standards of rigour,
-              documentation and security you would expect from an in-house team.
-            </p>
-            <Button asChild variant="outline" className="mt-6">
-              <Link to="/about">About the company</Link>
-            </Button>
-          </div>
-          <ul className="grid gap-4 sm:grid-cols-2">
-            {WHY_US.map((item) => (
-              <li key={item.title} className="surface-card p-5">
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{item.body}</p>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {/* Process */}
-      <section className="container-page py-20" aria-labelledby="process-heading">
-        <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">How we work</p>
-          <h2 id="process-heading" className="mt-4 text-3xl font-semibold text-foreground md:text-4xl">
-            A delivery process without surprises
-          </h2>
-        </div>
-        <ol className="mt-12 grid gap-5 md:grid-cols-3 lg:grid-cols-5">
-          {PROCESS.map((step) => (
-            <li key={step.step} className="surface-card relative p-6">
-              <span className="font-display text-sm font-semibold text-primary">{step.step}</span>
-              <h3 className="mt-3 text-base font-semibold text-foreground">{step.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* Featured work */}
-      <section className="border-y border-border bg-surface py-20" aria-labelledby="work-heading">
-        <div className="container-page">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+      {/* 2. Daylight Engineering Capabilities */}
+      <section className="relative border-b border-border bg-background py-16 sm:py-20 day-grid-bg" aria-labelledby="services-heading">
+        <div className="container-page relative">
+          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-                Featured work
-              </p>
-              <h2 id="work-heading" className="mt-4 text-3xl font-semibold text-foreground md:text-4xl">
-                Representative engagements
+              <h2 id="services-heading" className="text-3xl font-semibold text-foreground sm:text-4xl">
+                Engineering services, end to end
               </h2>
+              <p className="mt-3.5 text-base leading-relaxed text-muted-foreground">
+                One accountable senior team across system architecture, product design, build,
+                integration, and production support.
+              </p>
             </div>
-
+            <Link
+              to="/services"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 self-start text-sm font-semibold text-primary transition-colors hover:underline md:self-auto"
+            >
+              Inspect deliverables <ArrowUpRight className="size-4" aria-hidden="true" />
+            </Link>
           </div>
 
-          <div className="mt-12 grid gap-5 md:grid-cols-2">
-            {CASE_STUDIES.map((cs) => (
-              <article key={cs.name} className="surface-card p-7">
-                <div className="flex items-center gap-2">
-                  <Boxes className="size-4 text-primary" aria-hidden="true" />
-                  <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    {cs.sector}
+          <RevealGroup className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {SERVICES.map((service, i) => {
+              const Icon = SERVICE_ICONS[i % SERVICE_ICONS.length]!;
+              return (
+                <Link
+                  key={service.slug}
+                  to="/services"
+                  hash={service.slug}
+                  className="interactive-card h-full rounded-xl"
+                >
+                  <div className="interactive-card-surface surface-card flex h-full flex-col p-6">
+                    <div className="flex items-center justify-between">
+                      <span
+                        className="grid size-10 place-items-center rounded-lg bg-secondary text-primary"
+                        aria-hidden="true"
+                      >
+                        <Icon className="size-5" />
+                      </span>
+                      <span className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                    </div>
+                    <h3 className="mt-5 text-base font-semibold text-foreground">
+                      {service.title}
+                    </h3>
+                    <p className="mt-2 flex-1 text-sm leading-relaxed text-muted-foreground">
+                      {service.summary}
+                    </p>
+                    <div className="mt-5 flex items-center justify-between border-t border-border/70 pt-3.5">
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {service.tags[0]} · {service.tags[1]}
+                      </span>
+                      <ArrowRight className="size-4 text-primary" aria-hidden="true" />
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </RevealGroup>
+        </div>
+      </section>
+
+      {/* 3. Daylight Engineering Standards & Delivery Pipeline */}
+      <section className="border-b border-border bg-surface py-16 sm:py-20" aria-labelledby="why-heading">
+        <div className="container-page">
+          <div className="grid gap-12 lg:grid-cols-[0.88fr_1.12fr] lg:items-start">
+            <div>
+              <h2 id="why-heading" className="text-3xl font-semibold text-foreground sm:text-4xl">
+                Built for businesses that depend on software
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+                We operate as a long-term engineering partner, not an outsourced ticket queue — with
+                strict documentation, threat-modelled defaults, and maintainable architecture.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Button asChild variant="outline" className="h-10">
+                  <Link to="/about">About Nexora</Link>
+                </Button>
+                <Button asChild className="h-10">
+                  <Link to="/contact">Schedule Discovery</Link>
+                </Button>
+              </div>
+            </div>
+
+            <div className="surface-card divide-y divide-border overflow-hidden">
+              {WHY_US.map((item, idx) => (
+                <div
+                  key={item.title}
+                  className="flex flex-col gap-2 px-6 py-4.5 sm:flex-row sm:items-start sm:gap-5"
+                >
+                  <div className="flex items-center gap-2.5 sm:w-52 sm:shrink-0">
+                    <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden="true" />
+                    <h3 className="text-sm font-semibold text-foreground">{item.title}</h3>
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">{item.body}</p>
+                  <span className="hidden font-mono text-xs tabular-nums text-muted-foreground lg:ml-auto lg:inline">
+                    0{idx + 1}
                   </span>
                 </div>
-                <h3 className="mt-3 text-xl font-semibold text-foreground">
-                  {cs.name} <span className="text-muted-foreground">— {cs.subtitle}</span>
-                </h3>
-                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{cs.body}</p>
-                <ul className="mt-5 flex flex-wrap gap-2">
-                  {cs.outcomes.map((o) => (
-                    <li
-                      key={o}
-                      className="rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-secondary-foreground"
-                    >
-                      {o}
-                    </li>
-                  ))}
-                </ul>
+              ))}
+            </div>
+          </div>
+
+          {/* Delivery Pipeline */}
+          <div className="mt-16 border-t border-border pt-14" aria-labelledby="process-heading">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <h2 id="process-heading" className="text-2xl font-semibold text-foreground sm:text-3xl">
+                A delivery pipeline without surprises
+              </h2>
+              <p className="font-mono text-xs text-muted-foreground">
+                2-week sprint cadence · automated CI/CD
+              </p>
+            </div>
+
+            <ol className="relative mt-10 grid gap-5 md:grid-cols-3 lg:grid-cols-5">
+              {PROCESS.map((step) => (
+                <li
+                  key={step.step}
+                  className="surface-card relative flex flex-col justify-between p-5"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex rounded-md bg-secondary px-2 py-1 font-mono text-xs font-semibold tabular-nums text-primary">
+                        STEP {step.step}
+                      </span>
+                      <span className="size-2 rounded-full bg-primary/40" aria-hidden="true" />
+                    </div>
+                    <h3 className="mt-4 text-base font-semibold text-foreground">{step.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Daylight Representative Engagements */}
+      <section className="bg-background py-16 sm:py-20" aria-labelledby="work-heading">
+        <div className="container-page">
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+            <div className="max-w-2xl">
+              <h2 id="work-heading" className="text-3xl font-semibold text-foreground sm:text-4xl">
+                Representative production systems
+              </h2>
+              <p className="mt-3 text-base text-muted-foreground">
+                Illustrative architectures across retail distribution, healthcare, education, and logistics.
+              </p>
+            </div>
+          </div>
+
+          <RevealGroup className="mt-10 grid gap-5 md:grid-cols-2">
+            {CASE_STUDIES.map((cs) => (
+              <article key={cs.name} className="interactive-card rounded-xl">
+                <div className="interactive-card-surface surface-card flex h-full flex-col justify-between p-6 sm:p-7">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-wider text-primary">
+                        <Boxes className="size-4" aria-hidden="true" />
+                        {cs.sector}
+                      </span>
+                    </div>
+                    <h3 className="mt-3.5 text-xl font-semibold text-foreground">
+                      {cs.name}{" "}
+                      <span className="font-normal text-muted-foreground">— {cs.subtitle}</span>
+                    </h3>
+                    <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{cs.body}</p>
+                  </div>
+
+                  <ul className="mt-6 flex flex-wrap gap-2">
+                    {cs.outcomes.map((o) => (
+                      <li
+                        key={o}
+                        className="rounded-full border border-border bg-secondary px-3 py-1 font-mono text-xs font-medium text-secondary-foreground"
+                      >
+                        {o}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </article>
             ))}
-          </div>
+          </RevealGroup>
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="container-page py-20">
-        <div
-          className="relative overflow-hidden rounded-3xl px-8 py-14 text-center text-primary-foreground shadow-[var(--shadow-elevated)] md:px-16"
-          style={{ backgroundImage: "var(--gradient-primary)" }}
-        >
-          <ShieldCheck className="mx-auto size-8 opacity-90" aria-hidden="true" />
-          <h2 className="mt-5 text-3xl font-semibold md:text-4xl">
-            Have a digital challenge? Let&apos;s build the right solution.
-          </h2>
-          <p className="mx-auto mt-4 max-w-2xl text-base opacity-90">
-            Tell us where the friction is. We will come back with a clear view of scope, sequence and
-            what it takes to deliver.
-          </p>
-          <Button asChild size="lg" variant="secondary" className="mt-8">
-            <Link to="/contact">
-              Talk to Our Team <ArrowRight className="size-4" />
-            </Link>
-          </Button>
-        </div>
-      </section>
-
-      {/* Startup & Entrepreneurial Guide, Training & Support */}
+      {/* 5. Light CGI Closing Block: Startup & Entrepreneurial Guide, Training & Support */}
       <section
-        className="relative overflow-hidden border-t border-border bg-surface py-20"
+        id="startup-support"
+        className="relative scroll-mt-16 overflow-hidden border-t border-border bg-surface py-16 text-foreground sm:py-24 day-grid-bg"
         aria-labelledby="startup-support-heading"
       >
-        <AmbientMesh density={32} />
+        <AmbientMesh density={40} variant="constellation" />
+
         <div className="container-page relative">
-          <div className="max-w-2xl">
-            <h2
-              id="startup-support-heading"
-              className="text-3xl font-semibold tracking-tight text-foreground md:text-4xl"
-            >
-              Startup &amp; Entrepreneurial Guide, Training and Support
-            </h2>
-            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-              Building a new venture takes more than code. We partner with founders and early-stage
-              teams to shape technical strategy, train operators, and support every stage from first
-              prototype to scale.
-            </p>
-          </div>
-
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            <div className="surface-card group p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-elevated)]">
-              <span
-                className="grid size-11 place-items-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
-                aria-hidden="true"
+          <div className="grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
+            <div>
+              <h2
+                id="startup-support-heading"
+                className="text-3xl font-semibold leading-[1.1] tracking-tight text-foreground sm:text-4xl lg:text-[2.6rem]"
               >
-                <Compass className="size-5" />
-              </span>
-              <h3 className="mt-5 text-lg font-semibold text-foreground">
-                Venture &amp; Technical Guidance
-              </h3>
-              <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                Practical architecture reviews, MVP scoping, and build-versus-buy decisions so you
-                ship the right product without burning runway.
+                Startup &amp; Entrepreneurial Guide, Training and Support
+              </h2>
+              <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+                Launching a venture takes disciplined engineering and capable operators. We guide
+                founders from first architecture decisions through hands-on team training and ongoing
+                production support.
               </p>
             </div>
 
-            <div className="surface-card group p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-elevated)]">
-              <span
-                className="grid size-11 place-items-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
-                aria-hidden="true"
-              >
-                <GraduationCap className="size-5" />
-              </span>
-              <h3 className="mt-5 text-lg font-semibold text-foreground">
-                Founder &amp; Team Training
-              </h3>
-              <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                Hands-on workshops covering modern web systems, cloud operations, security hygiene,
-                and product workflows tailored to your team.
+            <div className="surface-card p-5 sm:p-6">
+              <p className="font-mono text-xs font-semibold text-primary">
+                // founder.launchpad
               </p>
-            </div>
-
-            <div className="surface-card group p-7 transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-elevated)]">
-              <span
-                className="grid size-11 place-items-center rounded-xl bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground"
-                aria-hidden="true"
-              >
-                <Handshake className="size-5" />
-              </span>
-              <h3 className="mt-5 text-lg font-semibold text-foreground">
-                Ongoing Execution Support
-              </h3>
-              <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                Dedicated advisory, rapid troubleshooting, and iterative engineering support as your
-                customer base and operational needs grow.
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                Need an engineering partner, technical advisor, or practical team training for your
+                startup? Enquiries route straight to our delivery team.
               </p>
+              <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+                <Button asChild size="sm" className="h-10 px-4 font-semibold">
+                  <Link
+                    to="/contact"
+                    search={{ service: "Startup & Entrepreneurial Guide, Training & Support" }}
+                  >
+                    Request Startup Support <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="outline" className="h-10 bg-background">
+                  <a href={`mailto:${COMPANY.email}`}>
+                    <Mail className="size-3.5" aria-hidden="true" /> Email Direct
+                  </a>
+                </Button>
+              </div>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card px-6 py-5 shadow-[var(--shadow-xs)]">
-            <p className="text-sm font-medium text-foreground">
-              Launching a new product or mentoring an early-stage team?
-            </p>
-            <Button asChild size="sm">
-              <Link to="/contact">
-                Request Startup Support <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-          </div>
+          <RevealGroup className="mt-12 grid gap-5 md:grid-cols-3" delay={80}>
+            <article className="interactive-card rounded-xl">
+              <div className="interactive-card-surface surface-card h-full p-6 sm:p-7">
+                <div className="flex items-center justify-between">
+                  <span
+                    className="grid size-11 place-items-center rounded-xl bg-secondary text-primary"
+                    aria-hidden="true"
+                  >
+                    <Compass className="size-5" />
+                  </span>
+                  <span className="font-mono text-xs font-medium text-muted-foreground">01 · GUIDE</span>
+                </div>
+                <h3 className="mt-5 text-lg font-semibold text-foreground">
+                  Venture &amp; Technical Guidance
+                </h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                  Practical architecture reviews, MVP scoping, and build-versus-buy trade-offs so you
+                  ship the right product without burning capital unnecessarily.
+                </p>
+              </div>
+            </article>
+
+            <article className="interactive-card rounded-xl">
+              <div className="interactive-card-surface surface-card h-full p-6 sm:p-7">
+                <div className="flex items-center justify-between">
+                  <span
+                    className="grid size-11 place-items-center rounded-xl bg-secondary text-primary"
+                    aria-hidden="true"
+                  >
+                    <GraduationCap className="size-5" />
+                  </span>
+                  <span className="font-mono text-xs font-medium text-muted-foreground">02 · TRAINING</span>
+                </div>
+                <h3 className="mt-5 text-lg font-semibold text-foreground">
+                  Founder &amp; Team Training
+                </h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                  Hands-on technical workshops covering modern web engineering, cloud deployment
+                  pipelines, security hygiene, and daily operational workflows.
+                </p>
+              </div>
+            </article>
+
+            <article className="interactive-card rounded-xl">
+              <div className="interactive-card-surface surface-card h-full p-6 sm:p-7">
+                <div className="flex items-center justify-between">
+                  <span
+                    className="grid size-11 place-items-center rounded-xl bg-secondary text-primary"
+                    aria-hidden="true"
+                  >
+                    <Handshake className="size-5" />
+                  </span>
+                  <span className="font-mono text-xs font-medium text-muted-foreground">03 · SUPPORT</span>
+                </div>
+                <h3 className="mt-5 text-lg font-semibold text-foreground">
+                  Ongoing Execution Support
+                </h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
+                  Dedicated engineering advisory, rapid troubleshooting, and iterative feature delivery
+                  as your customers and operational needs grow.
+                </p>
+              </div>
+            </article>
+          </RevealGroup>
         </div>
       </section>
     </SiteLayout>

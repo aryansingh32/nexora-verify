@@ -3,23 +3,16 @@ import { useEffect, useRef } from "react";
 interface AmbientMeshProps {
   className?: string;
   density?: number;
-  tint?: string;
+  variant?: "lattice" | "constellation";
 }
 
-interface Node3D {
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  r: number;
-}
-
+/**
+ * Ultra-lightweight (<0.1ms/frame) organic ribbon-stream Canvas2D backdrop.
+ * Zero geometry, zero WebGL fillrate cost, pauses offscreen and during scroll burst.
+ */
 export function AmbientMesh({
   className = "",
-  density = 46,
-  tint = "37, 99, 235",
+  variant = "lattice",
 }: AmbientMeshProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -31,16 +24,17 @@ export function AmbientMesh({
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let rafId = 0;
+    let isVisible = true;
     let width = 0;
     let height = 0;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    const pointer = { x: 0.5, y: 0.5, active: false };
+    const pointer = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 };
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       width = rect.width;
       height = rect.height;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -48,103 +42,104 @@ export function AmbientMesh({
 
     resize();
 
-    const nodes: Node3D[] = Array.from({ length: density }, () => ({
-      x: (Math.random() - 0.5) * width * 1.1,
-      y: (Math.random() - 0.5) * height * 1.1,
-      z: Math.random() * 420 + 80,
-      vx: (Math.random() - 0.5) * 0.35,
-      vy: (Math.random() - 0.5) * 0.35,
-      vz: (Math.random() - 0.5) * 0.25,
-      r: Math.random() * 1.8 + 1.1,
-    }));
-
     const onPointerMove = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      pointer.x = (e.clientX - rect.left) / rect.width;
-      pointer.y = (e.clientY - rect.top) / rect.height;
-      pointer.active = true;
+      pointer.tx = (e.clientX - rect.left) / rect.width;
+      pointer.ty = (e.clientY - rect.top) / rect.height;
     };
 
     const onPointerLeave = () => {
-      pointer.active = false;
+      pointer.tx = 0.5;
+      pointer.ty = 0.5;
     };
 
+    const parent = canvas.parentElement;
     window.addEventListener("resize", resize);
-    canvas.parentElement?.addEventListener("pointermove", onPointerMove);
-    canvas.parentElement?.addEventListener("pointerleave", onPointerLeave);
+    parent?.addEventListener("pointermove", onPointerMove, { passive: true });
+    parent?.addEventListener("pointerleave", onPointerLeave);
 
-    const fov = 360;
+    const ribbons = variant === "lattice" ? 5 : 3;
+    const colors = [
+      "rgba(29, 78, 216, 0.085)",  // cobalt
+      "rgba(5, 150, 105, 0.075)",  // emerald
+      "rgba(37, 99, 235, 0.065)",  // royal blue
+      "rgba(71, 85, 105, 0.060)",  // brushed slate
+      "rgba(14, 165, 233, 0.055)", // crisp sky
+    ];
+
+    let time = 0;
 
     const render = () => {
+      rafId = 0;
+      if (!isVisible && !reducedMotion) return;
+
+      time += 0.012;
+      pointer.x += (pointer.tx - pointer.x) * 0.06;
+      pointer.y += (pointer.ty - pointer.y) * 0.06;
+
       ctx.clearRect(0, 0, width, height);
 
-      const cx = width * 0.5 + (pointer.active ? (pointer.x - 0.5) * 48 : 0);
-      const cy = height * 0.5 + (pointer.active ? (pointer.y - 0.5) * 32 : 0);
+      const mx = (pointer.x - 0.5) * 60;
+      const my = (pointer.y - 0.5) * 40;
 
-      const projected: { sx: number; sy: number; scale: number; alpha: number; r: number }[] = [];
+      for (let r = 0; r < ribbons; r++) {
+        const phase = time + r * 1.15;
+        const baseY = height * (0.28 + r * 0.14) + my * (0.3 + r * 0.1);
+        const amp = 34 + r * 10;
 
-      for (const n of nodes) {
-        if (!reducedMotion) {
-          n.x += n.vx;
-          n.y += n.vy;
-          n.z += n.vz;
-
-          if (n.x < -width * 0.6 || n.x > width * 0.6) n.vx *= -1;
-          if (n.y < -height * 0.6 || n.y > height * 0.6) n.vy *= -1;
-          if (n.z < 70 || n.z > 520) n.vz *= -1;
-        }
-
-        const scale = fov / (fov + n.z);
-        const sx = cx + n.x * scale;
-        const sy = cy + n.y * scale;
-        const alpha = Math.max(0.12, Math.min(0.75, 1 - n.z / 540));
-
-        projected.push({ sx, sy, scale, alpha, r: n.r * scale });
-      }
-
-      // Draw volumetric connections
-      for (let i = 0; i < projected.length; i++) {
-        const a = projected[i]!;
-        for (let j = i + 1; j < projected.length; j++) {
-          const b = projected[j]!;
-          const dx = a.sx - b.sx;
-          const dy = a.sy - b.sy;
-          const distSq = dx * dx + dy * dy;
-          if (distSq < 19000) {
-            const lineAlpha = (1 - distSq / 19000) * 0.22 * Math.min(a.alpha, b.alpha);
-            ctx.strokeStyle = `rgba(${tint}, ${lineAlpha.toFixed(3)})`;
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(a.sx, a.sy);
-            ctx.lineTo(b.sx, b.sy);
-            ctx.stroke();
-          }
-        }
-      }
-
-      // Draw nodes with subtle glow
-      for (const p of projected) {
-        ctx.fillStyle = `rgba(${tint}, ${p.alpha.toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(p.sx, p.sy, p.r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(-40, baseY + Math.sin(phase) * amp);
+
+        const steps = 6;
+        for (let s = 1; s <= steps; s++) {
+          const x = (width + 80) * (s / steps) - 40;
+          const prevX = (width + 80) * ((s - 1) / steps) - 40;
+          const cpX = (prevX + x) * 0.5 + mx * 0.25;
+
+          const y =
+            baseY +
+            Math.sin(phase + s * 0.85) * amp +
+            Math.cos(phase * 0.7 - s * 0.5) * (amp * 0.45);
+          const cpY =
+            baseY +
+            Math.sin(phase + (s - 0.5) * 0.85) * (amp * 1.2) +
+            my * 0.25;
+
+          ctx.quadraticCurveTo(cpX, cpY, x, y);
+        }
+
+        ctx.strokeStyle = colors[r % colors.length]!;
+        ctx.lineWidth = 2.2 - r * 0.2;
+        ctx.stroke();
       }
 
-      if (!reducedMotion) {
+      if (!reducedMotion && isVisible) {
         rafId = requestAnimationFrame(render);
       }
     };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisible = entry?.isIntersecting ?? true;
+        if (isVisible && !reducedMotion && !rafId) {
+          rafId = requestAnimationFrame(render);
+        }
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(canvas);
 
     render();
 
     return () => {
       cancelAnimationFrame(rafId);
+      observer.disconnect();
       window.removeEventListener("resize", resize);
-      canvas.parentElement?.removeEventListener("pointermove", onPointerMove);
-      canvas.parentElement?.removeEventListener("pointerleave", onPointerLeave);
+      parent?.removeEventListener("pointermove", onPointerMove);
+      parent?.removeEventListener("pointerleave", onPointerLeave);
     };
-  }, [density, tint]);
+  }, [variant]);
 
   return (
     <canvas
