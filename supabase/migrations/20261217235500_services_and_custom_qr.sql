@@ -39,7 +39,7 @@ ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "public read active services" ON public.services;
 CREATE POLICY "public read active services"
   ON public.services FOR SELECT TO anon, authenticated
-  USING (is_active = true OR public.has_role(auth.uid(), 'admin'));
+  USING (is_active = true);
 
 DROP POLICY IF EXISTS "admins manage services" ON public.services;
 CREATE POLICY "admins manage services"

@@ -1,4 +1,3 @@
-import { createClient } from "@supabase/supabase-js";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -73,12 +72,17 @@ async function resolveVerifiedUserId(
   }
 
   try {
-    const verifier = createClient(url, publishableKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
+    const res = await fetch(`${url}/auth/v1/user`, {
+      headers: {
+        apikey: publishableKey,
+        Authorization: `Bearer ${token}`,
+      },
     });
-    const { data, error } = await verifier.auth.getClaims(token);
-    if (!error && data?.claims?.sub) {
-      return { userId: String(data.claims.sub), token };
+    if (res.ok) {
+      const userJson = (await res.json()) as { id?: string };
+      if (userJson?.id) {
+        return { userId: String(userJson.id), token };
+      }
     }
   } catch (err) {
     console.warn("[contact] Unable to verify user JWT:", err);
@@ -106,9 +110,11 @@ async function lookupServicePaymentDefaults(
       is_active: "eq.true",
       limit: "1",
     });
-    const res = await fetch(`${url}/rest/v1/services?${q.toString()}`, {
-      headers: { apikey: apiKey },
-    });
+    const headers: Record<string, string> = { apikey: apiKey };
+    if (!apiKey.startsWith("sb_")) {
+      headers["Authorization"] = `Bearer ${apiKey}`;
+    }
+    const res = await fetch(`${url}/rest/v1/services?${q.toString()}`, { headers });
     if (!res.ok) return null;
     const rows = (await res.json()) as Array<{
       default_fee_amount: number | null;
@@ -188,7 +194,7 @@ async function saveEnquiryToSupabase(
 
   const [{ userId, token }, servicePayment] = await Promise.all([
     resolveVerifiedUserId(url, publishableKey, data.accessToken),
-    lookupServicePaymentDefaults(url, publishableKey, data.service),
+    lookupServicePaymentDefaults(url, serviceKey || publishableKey, data.service),
   ]);
 
   const basePayload = {

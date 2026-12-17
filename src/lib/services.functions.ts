@@ -1,4 +1,3 @@
-import { createClient } from "@supabase/supabase-js";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -66,15 +65,38 @@ export const FALLBACK_CATALOG_SERVICES: CatalogService[] = [
   },
 ];
 
-function createPublicClient() {
+function isOpaqueSupabaseKey(value: string): boolean {
+  return value.startsWith("sb_publishable_") || value.startsWith("sb_secret_");
+}
+
+async function fetchPublicServicesRest(): Promise<CatalogService[] | null> {
   const url = getServerEnvVar("SUPABASE_URL") || getServerEnvVar("VITE_SUPABASE_URL");
-  const key =
+  const keys = [
     getServerEnvVar("SUPABASE_PUBLISHABLE_KEY") ||
-    getServerEnvVar("VITE_SUPABASE_PUBLISHABLE_KEY");
-  if (!url || !key) return null;
-  return createClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+      getServerEnvVar("VITE_SUPABASE_PUBLISHABLE_KEY"),
+    getServerEnvVar("SUPABASE_SERVICE_ROLE_KEY") || getServerEnvVar("SUPABASE_SECRET_KEY"),
+  ].filter((k): k is string => Boolean(k));
+  if (!url || keys.length === 0) return null;
+
+  for (const key of keys) {
+    try {
+      const headers: Record<string, string> = { apikey: key };
+      if (!isOpaqueSupabaseKey(key)) {
+        headers["Authorization"] = `Bearer ${key}`;
+      }
+      const res = await fetch(
+        `${url}/rest/v1/services?select=*&is_active=eq.true&order=sort_order.asc,created_at.asc`,
+        { headers },
+      );
+      if (res.ok) {
+        const rows = (await res.json()) as Database["public"]["Tables"]["services"]["Row"][];
+        return rows.map(normalizeRow);
+      }
+    } catch {
+      // Try next configured key
+    }
+  }
+  return null;
 }
 
 function normalizeRow(row: Database["public"]["Tables"]["services"]["Row"]): CatalogService {
@@ -98,29 +120,16 @@ function normalizeRow(row: Database["public"]["Tables"]["services"]["Row"]): Cat
 
 export const getPublicServicesCatalog = createServerFn({ method: "GET" }).handler(
   async () => {
-    const client = createPublicClient();
-    if (!client) {
+    const rows = await fetchPublicServicesRest();
+    if (!rows) {
       return { schemaReady: false as const, services: FALLBACK_CATALOG_SERVICES };
     }
-
-    const { data, error } = await client
-      .from("services")
-      .select("*")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: true });
-
-    if (error) {
-      return { schemaReady: false as const, services: FALLBACK_CATALOG_SERVICES };
-    }
-
-    if (!data || data.length === 0) {
+    if (rows.length === 0) {
       return { schemaReady: true as const, services: FALLBACK_CATALOG_SERVICES };
     }
-
     return {
       schemaReady: true as const,
-      services: data.map(normalizeRow),
+      services: rows,
     };
   },
 );
