@@ -294,6 +294,7 @@ export type Database = {
       }
       program_branches: {
         Row: {
+          auto_payment_enabled?: boolean
           course_id: string
           created_at: string
           custom_qr_url: string | null
@@ -307,6 +308,7 @@ export type Database = {
           upi_id: string | null
         }
         Insert: {
+          auto_payment_enabled?: boolean
           course_id: string
           created_at?: string
           custom_qr_url?: string | null
@@ -320,6 +322,7 @@ export type Database = {
           upi_id?: string | null
         }
         Update: {
+          auto_payment_enabled?: boolean
           course_id?: string
           created_at?: string
           custom_qr_url?: string | null
@@ -371,6 +374,7 @@ export type Database = {
       }
       services: {
         Row: {
+          auto_payment_enabled?: boolean
           created_at: string
           custom_qr_url: string | null
           default_fee_amount: number | null
@@ -389,6 +393,7 @@ export type Database = {
           use_cases: string[]
         }
         Insert: {
+          auto_payment_enabled?: boolean
           created_at?: string
           custom_qr_url?: string | null
           default_fee_amount?: number | null
@@ -407,6 +412,7 @@ export type Database = {
           use_cases?: string[]
         }
         Update: {
+          auto_payment_enabled?: boolean
           created_at?: string
           custom_qr_url?: string | null
           default_fee_amount?: number | null

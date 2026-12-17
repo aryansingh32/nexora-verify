@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   adminEnquiryMessageSchema,
+  attachEnquiryCertificateSchema,
   certificateSchema,
   enquiryFeeSchema,
   enquiryStageSchema,
@@ -10,11 +11,11 @@ import {
   issueEnquiryCertificateSchema,
   listSchema,
   revokeSchema,
+  searchManualCertificatesSchema,
   statusSchema,
   verifyPaymentSchema,
 } from "./admin.schemas";
 import { COMPANY } from "./company";
-import { FALLBACK_PROGRAM_CATALOG } from "./startup-catalog.functions";
 
 export const getAdminStats = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -269,128 +270,6 @@ export const deleteEnquiry = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
-async function resolveEnquiryPaymentOptions(
-  supabase: Parameters<typeof import("./admin.server").assertAdmin>[0],
-  enquiry: {
-    service?: string | null;
-    course_name?: string | null;
-    branch_name?: string | null;
-  },
-) {
-  let globalPayment: {
-    feeAmount: number | null;
-    upiId: string | null;
-    customQrUrl: string | null;
-    paymentNote: string | null;
-  } | null = null;
-
-  try {
-    const { data: gp } = await supabase
-      .from("payment_settings")
-      .select("*")
-      .eq("id", "default")
-      .maybeSingle();
-    if (gp) {
-      globalPayment = {
-        feeAmount: gp.default_fee_amount != null ? Number(gp.default_fee_amount) : null,
-        upiId: gp.upi_id ?? null,
-        customQrUrl: gp.custom_qr_url ?? null,
-        paymentNote: gp.payment_note ?? null,
-      };
-    }
-  } catch {
-    // Table may not exist yet before migration
-  }
-
-  let courseDefault: {
-    sourceLabel: string;
-    feeAmount: number | null;
-    upiId: string | null;
-    customQrUrl: string | null;
-    paymentNote: string | null;
-  } | null = null;
-
-  if (enquiry.course_name && enquiry.branch_name) {
-    try {
-      const { data: cRow } = await supabase
-        .from("program_courses")
-        .select("id, name")
-        .ilike("name", enquiry.course_name)
-        .maybeSingle();
-      if (cRow?.id) {
-        const { data: bRow } = await supabase
-          .from("program_branches")
-          .select("*")
-          .eq("course_id", cRow.id)
-          .ilike("name", enquiry.branch_name)
-          .maybeSingle();
-        if (bRow) {
-          courseDefault = {
-            sourceLabel: `${enquiry.course_name} · ${enquiry.branch_name}`,
-            feeAmount: bRow.fee_amount != null ? Number(bRow.fee_amount) : null,
-            upiId: bRow.upi_id ?? globalPayment?.upiId ?? null,
-            customQrUrl: bRow.custom_qr_url ?? globalPayment?.customQrUrl ?? null,
-            paymentNote: bRow.payment_note ?? `${enquiry.course_name} — ${enquiry.branch_name}`,
-          };
-        }
-      }
-    } catch {
-      // Fallback below
-    }
-
-    if (!courseDefault) {
-      const fbC = FALLBACK_PROGRAM_CATALOG.find(
-        (c) => c.name.toLowerCase() === enquiry.course_name!.toLowerCase(),
-      );
-      const fbB = fbC?.branches.find(
-        (b) => b.name.toLowerCase() === enquiry.branch_name!.toLowerCase(),
-      );
-      if (fbB) {
-        courseDefault = {
-          sourceLabel: `${enquiry.course_name} · ${enquiry.branch_name}`,
-          feeAmount: fbB.fee_amount,
-          upiId: fbB.upi_id ?? globalPayment?.upiId ?? null,
-          customQrUrl: fbB.custom_qr_url ?? globalPayment?.customQrUrl ?? null,
-          paymentNote: `${enquiry.course_name} — ${enquiry.branch_name}`,
-        };
-      }
-    }
-  }
-
-  if (enquiry.service) {
-    try {
-      const { data: sRow } = await supabase
-        .from("services")
-        .select("title, default_fee_amount, upi_id, custom_qr_url, payment_note")
-        .ilike("title", enquiry.service)
-        .maybeSingle();
-      if (sRow) {
-        if (!courseDefault) {
-          courseDefault = {
-            sourceLabel: sRow.title,
-            feeAmount: sRow.default_fee_amount != null ? Number(sRow.default_fee_amount) : null,
-            upiId: sRow.upi_id ?? globalPayment?.upiId ?? null,
-            customQrUrl: sRow.custom_qr_url ?? globalPayment?.customQrUrl ?? null,
-            paymentNote: sRow.payment_note ?? sRow.title,
-          };
-        } else {
-          // Inherit service UPI / QR when branch leaves them blank
-          courseDefault = {
-            ...courseDefault,
-            upiId: courseDefault.upiId ?? sRow.upi_id ?? globalPayment?.upiId ?? null,
-            customQrUrl:
-              courseDefault.customQrUrl ?? sRow.custom_qr_url ?? globalPayment?.customQrUrl ?? null,
-          };
-        }
-      }
-    } catch {
-      // Optional
-    }
-  }
-
-  return { courseDefault, globalPayment };
-}
-
 export const getAdminEnquiryDetail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => idSchema.parse(data))
@@ -407,13 +286,14 @@ export const getAdminEnquiryDetail = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!enquiry) throw new Error("Enquiry not found.");
 
+    const p = await import("./payment-resolution.server");
     const [{ data: messages, error: msgError }, paymentOptions] = await Promise.all([
       context.supabase
         .from("enquiry_messages")
         .select("*")
         .eq("enquiry_id", data.id)
         .order("created_at", { ascending: true }),
-      resolveEnquiryPaymentOptions(context.supabase, {
+      p.resolveEnquiryPaymentOptions(context.supabase, {
         service: enquiry.service,
         course_name: (enquiry as unknown as { course_name?: string | null }).course_name ?? null,
         branch_name: (enquiry as unknown as { branch_name?: string | null }).branch_name ?? null,
@@ -432,6 +312,7 @@ export const getAdminEnquiryDetail = createServerFn({ method: "POST" })
       messages: msgError ? [] : (messages ?? []),
       courseDefault: paymentOptions.courseDefault,
       globalPayment: paymentOptions.globalPayment,
+      autoPaymentEnabled: paymentOptions.autoPaymentEnabled,
     };
   });
 
@@ -522,7 +403,8 @@ export const setEnquiryFee = createServerFn({ method: "POST" })
         .maybeSingle();
       if (!enquiry) throw new Error("Enquiry not found.");
 
-      const opts = await resolveEnquiryPaymentOptions(context.supabase, {
+      const p = await import("./payment-resolution.server");
+      const opts = await p.resolveEnquiryPaymentOptions(context.supabase, {
         service: enquiry.service,
         course_name: (enquiry as unknown as { course_name?: string | null }).course_name ?? null,
         branch_name: (enquiry as unknown as { branch_name?: string | null }).branch_name ?? null,
@@ -645,6 +527,195 @@ export const verifyEnquiryPayment = createServerFn({ method: "POST" })
     return { ok: true as const };
   });
 
+async function dispatchEnquiryCertificateNotification(params: {
+  supabase: Parameters<typeof import("./admin.server").assertAdmin>[0];
+  userId: string;
+  enquiry: {
+    id: string;
+    name: string;
+    email: string;
+    service: string | null;
+    certificate_email?: string | null;
+  };
+  cert: {
+    id: string;
+    certificate_number: string;
+    title: string;
+    program: string | null;
+    issued_at: string;
+    verification_token: string;
+  };
+  actionLabel: string;
+  siteOrigin?: string | undefined;
+}) {
+  const { supabase, userId, enquiry, cert, actionLabel, siteOrigin } = params;
+  const deliveryEmail = (enquiry.certificate_email || enquiry.email).trim().toLowerCase();
+
+  const { getServerEnvVar, sendServerEmail } = await import("./mailer.server");
+  const origin = (
+    siteOrigin ||
+    getServerEnvVar("SITE_URL") ||
+    "https://nexoradigitalsolutions.me"
+  ).replace(/\/$/, "");
+  const verifyPath = `/verify/${cert.verification_token}`;
+  const verifyUrl = `${origin}${verifyPath}`;
+
+  const emailSubject = `Your ${COMPANY.shortName} Certificate (${cert.certificate_number})`;
+  const emailText = [
+    `Hello ${enquiry.name},`,
+    "",
+    `Your ${COMPANY.shortName} certificate has been issued.`,
+    "",
+    `Certificate Title: ${cert.title}`,
+    `Certificate Number: ${cert.certificate_number}`,
+    `Program / Service: ${cert.program || enquiry.service || "Advisory & Training"}`,
+    `Issued Date: ${cert.issued_at}`,
+    "",
+    `Verify & Download Link: ${verifyUrl}`,
+    "",
+    `You can also view this credential inside My Enquiries at ${origin}/my-enquiries.`,
+    "",
+    `Regards,`,
+    COMPANY.name,
+  ].join("\n");
+
+  const mailResult = await sendServerEmail({
+    to: deliveryEmail,
+    toName: enquiry.name,
+    replyTo: COMPANY.email,
+    replyToName: COMPANY.shortName,
+    subject: emailSubject,
+    text: emailText,
+  });
+
+  const { error: updateErr } = await supabase
+    .from("contact_submissions")
+    .update({
+      certificate_id: cert.id,
+      status: "completed",
+      ...(mailResult.sent ? { certificate_sent_at: new Date().toISOString() } : {}),
+    })
+    .eq("id", enquiry.id);
+
+  if (updateErr) throw new Error(updateErr.message);
+
+  await supabase.from("enquiry_messages").insert({
+    enquiry_id: enquiry.id,
+    sender_id: userId,
+    sender_role: "admin",
+    sender_name: "Nexora Registry",
+    body: `${actionLabel} certificate ${cert.certificate_number} (${cert.title}) for ${deliveryEmail}. Verification link: ${verifyUrl}${
+      mailResult.sent ? ` (Dispatched via ${mailResult.provider})` : ""
+    }`,
+  });
+
+  const mailtoUrl = `mailto:${encodeURIComponent(deliveryEmail)}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailText)}`;
+
+  return {
+    ok: true as const,
+    certificate: cert,
+    deliveryEmail,
+    emailSent: mailResult.sent,
+    emailProvider: mailResult.provider,
+    verifyPath,
+    verifyUrl,
+    mailtoUrl,
+  };
+}
+
+export const searchAdminCertificates = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => searchManualCertificatesSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const m = await import("./admin.server");
+    await m.assertAdmin(context.supabase, context.userId);
+
+    const { data: rows, error } = await context.supabase
+      .from("certificates")
+      .select(
+        "id, certificate_number, title, cert_type, program, issued_at, status, verification_token, created_at, holders(id, name, email, organization)",
+      )
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (error) throw new Error(error.message);
+
+    const q = (data.search || "").trim().toLowerCase();
+    const normalized = (rows ?? []).map((row) => {
+      const rawHolder = (row as unknown as { holders?: unknown }).holders;
+      const holder = (Array.isArray(rawHolder) ? rawHolder[0] ?? null : rawHolder ?? null) as {
+        id: string;
+        name: string;
+        email: string;
+        organization: string | null;
+      } | null;
+      return {
+        id: row.id,
+        certificate_number: row.certificate_number,
+        title: row.title,
+        cert_type: row.cert_type,
+        program: row.program,
+        issued_at: row.issued_at,
+        status: row.status,
+        verification_token: row.verification_token,
+        holder,
+      };
+    });
+
+    const filtered = q
+      ? normalized.filter((c) => {
+          const haystack = [
+            c.certificate_number,
+            c.title,
+            c.cert_type,
+            c.program || "",
+            c.holder?.name || "",
+            c.holder?.email || "",
+            c.holder?.organization || "",
+          ]
+            .join(" ")
+            .toLowerCase();
+          return haystack.includes(q);
+        })
+      : normalized;
+
+    return { certificates: filtered.slice(0, data.limit) };
+  });
+
+export const attachEnquiryCertificate = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => attachEnquiryCertificateSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const m = await import("./admin.server");
+    await m.assertAdmin(context.supabase, context.userId);
+
+    const [{ data: enquiry, error: enqErr }, { data: cert, error: certErr }] = await Promise.all([
+      context.supabase.from("contact_submissions").select("*").eq("id", data.id).maybeSingle(),
+      context.supabase
+        .from("certificates")
+        .select("id, certificate_number, title, program, issued_at, status, verification_token")
+        .eq("id", data.certificateId)
+        .maybeSingle(),
+    ]);
+
+    if (enqErr) throw new Error(enqErr.message);
+    if (!enquiry) throw new Error("Enquiry not found.");
+    if (certErr) throw new Error(certErr.message);
+    if (!cert) throw new Error("Selected certificate was not found.");
+    if (cert.status === "revoked") {
+      throw new Error("Selected certificate is revoked. Reinstate it first or pick another certificate.");
+    }
+
+    return dispatchEnquiryCertificateNotification({
+      supabase: context.supabase,
+      userId: context.userId,
+      enquiry,
+      cert,
+      actionLabel: "Attached & sent",
+      siteOrigin: data.siteOrigin,
+    });
+  });
+
 export const issueEnquiryCertificate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => issueEnquiryCertificateSchema.parse(data))
@@ -689,7 +760,14 @@ export const issueEnquiryCertificate = createServerFn({ method: "POST" })
     }
 
     const today = new Date().toISOString().slice(0, 10);
-    let certRecord: { id: string; certificate_number: string; verification_token: string } | null = null;
+    let certRecord: {
+      id: string;
+      certificate_number: string;
+      title: string;
+      program: string | null;
+      issued_at: string;
+      verification_token: string;
+    } | null = null;
     for (let attempt = 0; attempt < 4; attempt++) {
       const certificate_number = await m.nextCertificateNumber(context.supabase);
       const { data: insertedCert, error: certErr } = await context.supabase
@@ -706,7 +784,7 @@ export const issueEnquiryCertificate = createServerFn({ method: "POST" })
           status: "valid",
           verification_token: m.generateToken(),
         })
-        .select("id, certificate_number, verification_token")
+        .select("id, certificate_number, title, program, issued_at, verification_token")
         .single();
       if (!certErr && insertedCert) {
         certRecord = insertedCert;
@@ -721,76 +799,14 @@ export const issueEnquiryCertificate = createServerFn({ method: "POST" })
       throw new Error("Could not issue certificate right now. Please try again.");
     }
 
-    const { getServerEnvVar, sendServerEmail } = await import("./mailer.server");
-    const origin = (
-      data.siteOrigin ||
-      getServerEnvVar("SITE_URL") ||
-      "https://nexoradigitalsolutions.me"
-    ).replace(/\/$/, "");
-    const verifyPath = `/verify/${certRecord.verification_token}`;
-    const verifyUrl = `${origin}${verifyPath}`;
-
-    const emailSubject = `Your ${COMPANY.shortName} Certificate (${certRecord.certificate_number})`;
-    const emailText = [
-      `Hello ${enquiry.name},`,
-      "",
-      `Your ${COMPANY.shortName} certificate has been issued.`,
-      "",
-      `Certificate Title: ${data.title}`,
-      `Certificate Number: ${certRecord.certificate_number}`,
-      `Program / Service: ${data.program || enquiry.service || "Advisory & Training"}`,
-      `Issued Date: ${today}`,
-      "",
-      `Verify & Download Link: ${verifyUrl}`,
-      "",
-      `You can also view this credential inside My Enquiries at ${origin}/my-enquiries.`,
-      "",
-      `Regards,`,
-      COMPANY.name,
-    ].join("\n");
-
-    const mailResult = await sendServerEmail({
-      to: deliveryEmail,
-      toName: enquiry.name,
-      replyTo: COMPANY.email,
-      replyToName: COMPANY.shortName,
-      subject: emailSubject,
-      text: emailText,
+    return dispatchEnquiryCertificateNotification({
+      supabase: context.supabase,
+      userId: context.userId,
+      enquiry,
+      cert: certRecord,
+      actionLabel: "Issued",
+      siteOrigin: data.siteOrigin,
     });
-
-    const { error: updateErr } = await context.supabase
-      .from("contact_submissions")
-      .update({
-        certificate_id: certRecord.id,
-        status: "completed",
-        ...(mailResult.sent ? { certificate_sent_at: new Date().toISOString() } : {}),
-      })
-      .eq("id", enquiry.id);
-
-    if (updateErr) throw new Error(updateErr.message);
-
-    await context.supabase.from("enquiry_messages").insert({
-      enquiry_id: enquiry.id,
-      sender_id: context.userId,
-      sender_role: "admin",
-      sender_name: "Nexora Registry",
-      body: `Issued certificate ${certRecord.certificate_number} (${data.title}) for ${deliveryEmail}. Verification link: ${verifyUrl}${
-        mailResult.sent ? ` (Dispatched via ${mailResult.provider})` : ""
-      }`,
-    });
-
-    const mailtoUrl = `mailto:${encodeURIComponent(deliveryEmail)}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailText)}`;
-
-    return {
-      ok: true as const,
-      certificate: certRecord,
-      deliveryEmail,
-      emailSent: mailResult.sent,
-      emailProvider: mailResult.provider,
-      verifyPath,
-      verifyUrl,
-      mailtoUrl,
-    };
   });
 
 export const markEnquiryCertificateSent = createServerFn({ method: "POST" })

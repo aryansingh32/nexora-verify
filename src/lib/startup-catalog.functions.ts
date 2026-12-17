@@ -12,6 +12,7 @@ export interface ProgramBranch {
   upi_id: string | null;
   custom_qr_url: string | null;
   payment_note: string | null;
+  auto_payment_enabled: boolean;
   sort_order: number;
   is_active: boolean;
 }
@@ -22,6 +23,12 @@ export interface ProgramCourse {
   sort_order: number;
   is_active: boolean;
   branches: ProgramBranch[];
+}
+
+function makeFallbackBranch(
+  b: Omit<ProgramBranch, "auto_payment_enabled">,
+): ProgramBranch {
+  return { ...b, auto_payment_enabled: false };
 }
 
 export const FALLBACK_PROGRAM_CATALOG: ProgramCourse[] = [
@@ -45,7 +52,7 @@ export const FALLBACK_PROGRAM_CATALOG: ProgramCourse[] = [
       { id: "fb-btech-aero", course_id: "fallback-btech", name: "Aerospace Engineering", fee_amount: 450, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 12, is_active: true },
       { id: "fb-btech-chem", course_id: "fallback-btech", name: "Chemical Engineering", fee_amount: 450, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 13, is_active: true },
       { id: "fb-btech-other", course_id: "fallback-btech", name: "Others", fee_amount: 300, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 14, is_active: true },
-    ],
+    ].map(makeFallbackBranch),
   },
   {
     id: "fallback-bsc",
@@ -57,7 +64,7 @@ export const FALLBACK_PROGRAM_CATALOG: ProgramCourse[] = [
       { id: "fb-bsc-it", course_id: "fallback-bsc", name: "Information Technology", fee_amount: 250, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 2, is_active: true },
       { id: "fb-bsc-ds", course_id: "fallback-bsc", name: "Data Science & Analytics", fee_amount: 300, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 3, is_active: true },
       { id: "fb-bsc-other", course_id: "fallback-bsc", name: "Others", fee_amount: 250, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 4, is_active: true },
-    ],
+    ].map(makeFallbackBranch),
   },
   {
     id: "fallback-bca",
@@ -68,7 +75,7 @@ export const FALLBACK_PROGRAM_CATALOG: ProgramCourse[] = [
       { id: "fb-bca-ca", course_id: "fallback-bca", name: "Computer Applications", fee_amount: 250, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 1, is_active: true },
       { id: "fb-bca-ai", course_id: "fallback-bca", name: "Artificial Intelligence & Cloud", fee_amount: 300, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 2, is_active: true },
       { id: "fb-bca-other", course_id: "fallback-bca", name: "Others", fee_amount: 250, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 3, is_active: true },
-    ],
+    ].map(makeFallbackBranch),
   },
   {
     id: "fallback-others",
@@ -78,7 +85,7 @@ export const FALLBACK_PROGRAM_CATALOG: ProgramCourse[] = [
     branches: [
       { id: "fb-oth-startup", course_id: "fallback-others", name: "Startup & Entrepreneurial Track", fee_amount: 300, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 1, is_active: true },
       { id: "fb-oth-other", course_id: "fallback-others", name: "Others", fee_amount: 300, upi_id: null, custom_qr_url: null, payment_note: null, sort_order: 2, is_active: true },
-    ],
+    ].map(makeFallbackBranch),
   },
 ];
 
@@ -97,6 +104,7 @@ function normalizeBranch(
     upi_id: row.upi_id,
     custom_qr_url: row.custom_qr_url,
     payment_note: row.payment_note,
+    auto_payment_enabled: Boolean(row.auto_payment_enabled),
     sort_order: row.sort_order,
     is_active: row.is_active,
   };
@@ -284,6 +292,7 @@ const branchUpsertSchema = z.object({
   upiId: z.string().trim().max(120).optional().or(z.literal("")),
   customQrUrl: z.string().trim().max(350000).optional().or(z.literal("")),
   paymentNote: z.string().trim().max(160).optional().or(z.literal("")),
+  autoPaymentEnabled: z.boolean().default(false),
   sortOrder: z.number().int().min(0).max(999).default(10),
   isActive: z.boolean().default(true),
 });
@@ -303,28 +312,100 @@ export const upsertProgramBranch = createServerFn({ method: "POST" })
       upi_id: data.upiId || null,
       custom_qr_url: data.customQrUrl || null,
       payment_note: data.paymentNote || null,
+      auto_payment_enabled: data.autoPaymentEnabled,
       sort_order: data.sortOrder,
       is_active: data.isActive,
     };
 
-    if (data.id) {
-      const { data: updated, error } = await context.supabase
+    const runSave = async (body: typeof payload | Omit<typeof payload, "auto_payment_enabled">) => {
+      if (data.id) {
+        return context.supabase
+          .from("program_branches")
+          .update(body)
+          .eq("id", data.id)
+          .select("*")
+          .single();
+      }
+      return context.supabase
         .from("program_branches")
-        .update(payload)
-        .eq("id", data.id)
+        .upsert(body, { onConflict: "course_id,name" })
         .select("*")
         .single();
-      if (error) throw new Error(error.message);
-      return { branch: normalizeBranch(updated) };
+    };
+
+    let { data: saved, error } = await runSave(payload);
+    if (error?.message?.includes("auto_payment_enabled")) {
+      if (data.autoPaymentEnabled) {
+        throw new Error(
+          "Database column auto_payment_enabled is missing. Run migration 20261218011500_manual_cert_attach_and_auto_payment.sql in Supabase first.",
+        );
+      }
+      const { auto_payment_enabled: _omit, ...fallbackBody } = payload;
+      const retry = await runSave(fallbackBody);
+      saved = retry.data;
+      error = retry.error;
     }
 
-    const { data: inserted, error } = await context.supabase
+    if (error || !saved) throw new Error(error?.message || "Could not save branch.");
+    return { branch: normalizeBranch(saved) };
+  });
+
+const branchAutoPaySchema = z.object({
+  id: z.string().uuid(),
+  enabled: z.boolean(),
+});
+
+export const toggleBranchAutoPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => branchAutoPaySchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const m = await import("./admin.server");
+    await m.assertAdmin(context.supabase, context.userId);
+
+    const { data: updated, error } = await context.supabase
       .from("program_branches")
-      .upsert(payload, { onConflict: "course_id,name" })
+      .update({ auto_payment_enabled: data.enabled })
+      .eq("id", data.id)
       .select("*")
       .single();
-    if (error) throw new Error(error.message);
-    return { branch: normalizeBranch(inserted) };
+
+    if (error) {
+      if (error.message.includes("auto_payment_enabled")) {
+        throw new Error(
+          "Run migration 20261218011500_manual_cert_attach_and_auto_payment.sql in Supabase SQL Editor to enable branch Auto Payment toggles.",
+        );
+      }
+      throw new Error(error.message);
+    }
+    return { branch: normalizeBranch(updated) };
+  });
+
+const bulkCourseAutoPaySchema = z.object({
+  courseId: z.string().uuid(),
+  enabled: z.boolean(),
+});
+
+export const bulkSetCourseAutoPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => bulkCourseAutoPaySchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const m = await import("./admin.server");
+    await m.assertAdmin(context.supabase, context.userId);
+
+    const { error } = await context.supabase
+      .from("program_branches")
+      .update({ auto_payment_enabled: data.enabled })
+      .eq("course_id", data.courseId);
+
+    if (error) {
+      if (error.message.includes("auto_payment_enabled")) {
+        throw new Error(
+          "Run migration 20261218011500_manual_cert_attach_and_auto_payment.sql in Supabase SQL Editor to toggle Auto Payment.",
+        );
+      }
+      throw new Error(error.message);
+    }
+    return { ok: true as const, enabled: data.enabled };
   });
 
 export const deleteProgramBranch = createServerFn({ method: "POST" })

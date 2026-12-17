@@ -18,6 +18,7 @@ export interface CatalogService {
   upi_id: string | null;
   custom_qr_url: string | null;
   payment_note: string | null;
+  auto_payment_enabled: boolean;
   is_active: boolean;
   sort_order: number;
 }
@@ -35,6 +36,7 @@ export const FALLBACK_CATALOG_SERVICES: CatalogService[] = [
     upi_id: null,
     custom_qr_url: null,
     payment_note: null,
+    auto_payment_enabled: false,
     is_active: true,
     sort_order: idx + 1,
   })),
@@ -60,6 +62,7 @@ export const FALLBACK_CATALOG_SERVICES: CatalogService[] = [
     upi_id: null,
     custom_qr_url: null,
     payment_note: null,
+    auto_payment_enabled: false,
     is_active: true,
     sort_order: 9,
   },
@@ -113,6 +116,7 @@ function normalizeRow(row: Database["public"]["Tables"]["services"]["Row"]): Cat
     upi_id: row.upi_id,
     custom_qr_url: row.custom_qr_url,
     payment_note: row.payment_note,
+    auto_payment_enabled: Boolean(row.auto_payment_enabled),
     is_active: row.is_active,
     sort_order: row.sort_order,
   };
@@ -178,6 +182,7 @@ const serviceUpsertSchema = z.object({
   upiId: z.string().trim().max(120).optional().or(z.literal("")),
   customQrUrl: z.string().trim().max(350000).optional().or(z.literal("")),
   paymentNote: z.string().trim().max(160).optional().or(z.literal("")),
+  autoPaymentEnabled: z.boolean().default(false),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().min(0).max(999).default(10),
 });
@@ -204,28 +209,72 @@ export const upsertServiceItem = createServerFn({ method: "POST" })
       upi_id: data.upiId || null,
       custom_qr_url: data.customQrUrl || null,
       payment_note: data.paymentNote || null,
+      auto_payment_enabled: data.autoPaymentEnabled,
       is_active: data.isActive,
       sort_order: data.sortOrder,
     };
 
-    if (data.id) {
-      const { data: updated, error } = await context.supabase
+    const runSave = async (body: typeof payload | Omit<typeof payload, "auto_payment_enabled">) => {
+      if (data.id) {
+        return context.supabase
+          .from("services")
+          .update(body)
+          .eq("id", data.id)
+          .select("*")
+          .single();
+      }
+      return context.supabase
         .from("services")
-        .update(payload)
-        .eq("id", data.id)
+        .upsert(body, { onConflict: "slug" })
         .select("*")
         .single();
-      if (error) throw new Error(error.message);
-      return { service: normalizeRow(updated) };
+    };
+
+    let { data: saved, error } = await runSave(payload);
+    if (error?.message?.includes("auto_payment_enabled")) {
+      if (data.autoPaymentEnabled) {
+        throw new Error(
+          "Database column auto_payment_enabled is missing. Run migration 20261218011500_manual_cert_attach_and_auto_payment.sql in Supabase first.",
+        );
+      }
+      const { auto_payment_enabled: _omit, ...fallbackBody } = payload;
+      const retry = await runSave(fallbackBody);
+      saved = retry.data;
+      error = retry.error;
     }
 
-    const { data: inserted, error } = await context.supabase
+    if (error || !saved) throw new Error(error?.message || "Could not save service.");
+    return { service: normalizeRow(saved) };
+  });
+
+const serviceAutoPaySchema = z.object({
+  id: z.string().uuid(),
+  enabled: z.boolean(),
+});
+
+export const toggleServiceAutoPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => serviceAutoPaySchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const m = await import("./admin.server");
+    await m.assertAdmin(context.supabase, context.userId);
+
+    const { data: updated, error } = await context.supabase
       .from("services")
-      .upsert(payload, { onConflict: "slug" })
+      .update({ auto_payment_enabled: data.enabled })
+      .eq("id", data.id)
       .select("*")
       .single();
-    if (error) throw new Error(error.message);
-    return { service: normalizeRow(inserted) };
+
+    if (error) {
+      if (error.message.includes("auto_payment_enabled")) {
+        throw new Error(
+          "Run migration 20261218011500_manual_cert_attach_and_auto_payment.sql in Supabase SQL Editor to enable Auto Payment toggles.",
+        );
+      }
+      throw new Error(error.message);
+    }
+    return { service: normalizeRow(updated) };
   });
 
 const serviceIdSchema = z.object({ id: z.string().uuid() });

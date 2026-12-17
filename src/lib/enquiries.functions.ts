@@ -137,6 +137,36 @@ export const getMyEnquiries = createServerFn({ method: "POST" })
       };
     });
 
+    // Resolve linked certificates via service role if RLS on certificates hides rows from the user JWT
+    const missingCertIds = Array.from(
+      new Set(
+        enquiries
+          .filter((e) => e.certificate_id && !e.certificate)
+          .map((e) => e.certificate_id as string),
+      ),
+    );
+    if (missingCertIds.length > 0) {
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: certs } = await supabaseAdmin
+          .from("certificates")
+          .select(
+            "id, certificate_number, title, cert_type, program, issued_at, expires_at, status, verification_token",
+          )
+          .in("id", missingCertIds);
+        if (certs && certs.length > 0) {
+          const certMap = new Map(certs.map((c) => [c.id, c]));
+          for (const e of enquiries) {
+            if (e.certificate_id && !e.certificate) {
+              e.certificate = certMap.get(e.certificate_id) ?? null;
+            }
+          }
+        }
+      } catch {
+        // Optional when admin key is absent
+      }
+    }
+
     return {
       schemaReady: true as const,
       enquiries,

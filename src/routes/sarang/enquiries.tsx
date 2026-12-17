@@ -11,9 +11,11 @@ import {
   GraduationCap,
   Inbox,
   IndianRupee,
+  Link2,
   Mail,
   MessageSquare,
   QrCode,
+  RefreshCw,
   Search,
   Send,
   ShieldAlert,
@@ -22,16 +24,19 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  attachEnquiryCertificate,
   deleteEnquiry,
   getAdminEnquiryDetail,
   getEnquiries,
   issueEnquiryCertificate,
   markEnquiryCertificateSent,
+  searchAdminCertificates,
   sendAdminEnquiryMessage,
   setEnquiryFee,
   setEnquiryStage,
   verifyEnquiryPayment,
 } from "@/lib/admin.functions";
+import { COMPANY } from "@/lib/company";
 import {
   TONE_BADGE_CLASSES,
   formatInr,
@@ -72,9 +77,39 @@ interface EnquiryCertificateInfo {
   id: string;
   certificate_number: string;
   title: string;
+  program?: string | null;
   verification_token: string;
   status: string;
   issued_at: string;
+}
+
+function buildCertificateMailtoUrl(
+  enquiry: Pick<EnquiryRow, "name" | "email" | "service" | "certificate_email">,
+  cert: Pick<EnquiryCertificateInfo, "certificate_number" | "title" | "program" | "issued_at" | "verification_token">,
+): string {
+  const deliveryEmail = (enquiry.certificate_email || enquiry.email).trim().toLowerCase();
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://nexoradigitalsolutions.me";
+  const verifyUrl = `${origin}/verify/${cert.verification_token}`;
+  const subject = `Your ${COMPANY.shortName} Certificate (${cert.certificate_number})`;
+  const body = [
+    `Hello ${enquiry.name},`,
+    "",
+    `Your ${COMPANY.shortName} certificate has been issued.`,
+    "",
+    `Certificate Title: ${cert.title}`,
+    `Certificate Number: ${cert.certificate_number}`,
+    `Program / Service: ${cert.program || enquiry.service || "Advisory & Training"}`,
+    `Issued Date: ${cert.issued_at}`,
+    "",
+    `Verify & Download Link: ${verifyUrl}`,
+    "",
+    `You can also view this credential inside My Enquiries at ${origin}/my-enquiries.`,
+    "",
+    "Regards,",
+    COMPANY.name,
+  ].join("\n");
+  return `mailto:${encodeURIComponent(deliveryEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
 interface EnquiryRow {
@@ -553,7 +588,8 @@ function AdminEnquiryDialog({
   const courseDefault = detail?.courseDefault ?? null;
   const globalPayment = detail?.globalPayment ?? null;
 
-  // Chat state
+  // Tab & Chat state
+  const [activeTab, setActiveTab] = useState("chat");
   const [replyBody, setReplyBody] = useState("");
   const chatEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -566,6 +602,10 @@ function AdminEnquiryDialog({
   const [failureReason, setFailureReason] = useState("");
 
   // Certificate state
+  const [certMode, setCertMode] = useState<"existing" | "new">("existing");
+  const [changingCertificate, setChangingCertificate] = useState(false);
+  const [certSearch, setCertSearch] = useState("");
+  const [selectedExistingCertId, setSelectedExistingCertId] = useState("");
   const [certTitle, setCertTitle] = useState("");
   const [certType, setCertType] = useState("Training");
   const [certProgram, setCertProgram] = useState("");
@@ -576,6 +616,12 @@ function AdminEnquiryDialog({
     emailSent: boolean;
     deliveryEmail: string;
   } | null>(null);
+
+  const { data: manualCertsData, isLoading: loadingManualCerts } = useQuery({
+    queryKey: ["admin-manual-certificates", certSearch],
+    enabled: Boolean(enquiryId) && activeTab === "certificate" && (!certificate || changingCertificate),
+    queryFn: () => searchAdminCertificates({ data: { search: certSearch.trim(), limit: 80 } }),
+  });
 
   useEffect(() => {
     if (!enquiry) return;
@@ -610,6 +656,11 @@ function AdminEnquiryDialog({
       setPaymentNote(enquiry.service || "");
     }
     setFailureReason(enquiry.payment_failure_reason || "");
+    setActiveTab("chat");
+    setCertMode("existing");
+    setChangingCertificate(false);
+    setCertSearch("");
+    setSelectedExistingCertId("");
     setCertTitle(enquiry.service ? `${enquiry.service} Completion` : "Project & Advisory Certification");
     setCertType(enquiry.service?.toLowerCase().includes("startup") ? "Training" : "Completion");
     setCertProgram(enquiry.service || "");
@@ -714,6 +765,34 @@ function AdminEnquiryDialog({
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const attachCertMut = useMutation({
+    mutationFn: () =>
+      attachEnquiryCertificate({
+        data: {
+          id: enquiry!.id,
+          certificateId: selectedExistingCertId,
+          siteOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
+        },
+      }),
+    onSuccess: (res) => {
+      setIssuedResult({
+        verifyUrl: res.verifyUrl,
+        mailtoUrl: res.mailtoUrl,
+        emailSent: res.emailSent,
+        deliveryEmail: res.deliveryEmail,
+      });
+      setChangingCertificate(false);
+      setSelectedExistingCertId("");
+      toast.success(
+        res.emailSent
+          ? `Certificate ${res.certificate.certificate_number} linked & emailed to ${res.deliveryEmail}`
+          : `Certificate ${res.certificate.certificate_number} linked & live in My Enquiries`,
+      );
+      refreshDetail();
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   const certMut = useMutation({
     mutationFn: () =>
       issueEnquiryCertificate({
@@ -799,7 +878,7 @@ function AdminEnquiryDialog({
               </DialogDescription>
             </DialogHeader>
 
-            <Tabs defaultValue="chat" className="mt-2 min-w-0">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-2 min-w-0">
               <TabsList className="grid h-auto w-full grid-cols-3 gap-1 p-1">
                 <TabsTrigger
                   value="chat"
@@ -958,11 +1037,18 @@ function AdminEnquiryDialog({
                         Fees &amp; QR remain locked for the client until you qualify this enquiry using a course/branch default, global QR, or custom configuration.
                       </p>
                     </div>
-                    <span
-                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TONE_BADGE_CLASSES[paymentMeta.tone]}`}
-                    >
-                      {paymentMeta.label}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {detail?.autoPaymentEnabled && (
+                        <Badge className="bg-emerald-600 text-white hover:bg-emerald-600">
+                          Auto Payment ON
+                        </Badge>
+                      )}
+                      <span
+                        className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TONE_BADGE_CLASSES[paymentMeta.tone]}`}
+                      >
+                        {paymentMeta.label}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Preset selector: Course/Branch Default, Global, or Custom */}
@@ -1222,7 +1308,7 @@ function AdminEnquiryDialog({
                   </div>
                 )}
 
-                {certificate || issuedResult ? (
+                {(certificate || issuedResult) && (
                   <div className="min-w-0 space-y-3 rounded-lg border border-emerald-200 bg-white p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1">
@@ -1234,35 +1320,56 @@ function AdminEnquiryDialog({
                             {certificate.certificate_number} · Issued {certificate.issued_at}
                           </p>
                         )}
-                        <p className="mt-1 break-all text-xs text-slate-600">
-                          {enquiry.certificate_sent_at || issuedResult?.emailSent
-                            ? `Sent to ${issuedResult?.deliveryEmail || enquiry.certificate_email || enquiry.email}`
-                            : "Certificate generated and live in My Enquiries. Email relay is optional below."}
+                        <p className="mt-1 break-words text-xs text-slate-600">
+                          {enquiry.certificate_sent_at || issuedResult?.emailSent ? (
+                            <>
+                              Sent to{" "}
+                              <span className="break-all font-mono">
+                                {issuedResult?.deliveryEmail ||
+                                  enquiry.certificate_email ||
+                                  enquiry.email}
+                              </span>
+                            </>
+                          ) : (
+                            "Certificate attached and live in My Enquiries. Email dispatch is optional below."
+                          )}
                         </p>
                       </div>
-                      {(certificate?.verification_token || issuedResult?.verifyUrl) && (
+                      <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
+                        {(certificate?.verification_token || issuedResult?.verifyUrl) && (
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="min-h-[44px] w-full shrink-0 sm:min-h-0 sm:w-auto"
+                          >
+                            <a
+                              href={
+                                certificate
+                                  ? `/verify/${certificate.verification_token}`
+                                  : issuedResult!.verifyUrl
+                              }
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              View <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                            </a>
+                          </Button>
+                        )}
                         <Button
-                          asChild
+                          type="button"
                           size="sm"
                           variant="outline"
+                          onClick={() => setChangingCertificate((prev) => !prev)}
                           className="min-h-[44px] w-full shrink-0 sm:min-h-0 sm:w-auto"
                         >
-                          <a
-                            href={
-                              certificate
-                                ? `/verify/${certificate.verification_token}`
-                                : issuedResult!.verifyUrl
-                            }
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            View <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-                          </a>
+                          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                          {changingCertificate ? "Keep Current" : "Change Certificate"}
                         </Button>
-                      )}
+                      </div>
                     </div>
 
-                    {issuedResult && !issuedResult.emailSent && (
+                    {(!issuedResult?.emailSent && (certificate || issuedResult)) && (
                       <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
                         <Button
                           asChild
@@ -1270,7 +1377,10 @@ function AdminEnquiryDialog({
                           className="h-auto min-h-[44px] w-full whitespace-normal py-2.5 text-center sm:min-h-0 sm:w-auto sm:whitespace-nowrap"
                         >
                           <a
-                            href={issuedResult.mailtoUrl}
+                            href={
+                              issuedResult?.mailtoUrl ||
+                              (certificate ? buildCertificateMailtoUrl(enquiry, certificate) : "#")
+                            }
                             onClick={() => markSentMut.mutate()}
                           >
                             <Mail className="mr-1.5 h-3.5 w-3.5 shrink-0" />
@@ -1280,76 +1390,217 @@ function AdminEnquiryDialog({
                       </div>
                     )}
                   </div>
-                ) : (
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      certMut.mutate();
-                    }}
-                    className="min-w-0 space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-                  >
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      Issue Official Verifiable Certificate
-                    </h3>
+                )}
 
-                    <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                      <div className="min-w-0 space-y-1 sm:col-span-2">
-                        <Label htmlFor="cert-title">Certificate Title</Label>
-                        <Input
-                          id="cert-title"
-                          required
-                          value={certTitle}
-                          onChange={(e) => setCertTitle(e.target.value)}
-                          placeholder="Startup & Entrepreneurial Training Completion"
-                          className="h-11 sm:h-9"
-                        />
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <Label htmlFor="cert-type">Credential Type</Label>
-                        <Input
-                          id="cert-type"
-                          required
-                          value={certType}
-                          onChange={(e) => setCertType(e.target.value)}
-                          placeholder="Training / Internship / Completion"
-                          className="h-11 sm:h-9"
-                        />
-                      </div>
-                      <div className="min-w-0 space-y-1">
-                        <Label htmlFor="cert-program">Program / Service</Label>
-                        <Input
-                          id="cert-program"
-                          value={certProgram}
-                          onChange={(e) => setCertProgram(e.target.value)}
-                          placeholder="Startup & Entrepreneurial Support"
-                          className="h-11 sm:h-9"
-                        />
-                      </div>
-                      <div className="min-w-0 space-y-1 sm:col-span-2">
-                        <Label htmlFor="cert-desc">Notes / Achievements (optional)</Label>
-                        <Textarea
-                          id="cert-desc"
-                          rows={2}
-                          value={certDescription}
-                          onChange={(e) => setCertDescription(e.target.value)}
-                          placeholder="Completed entrepreneurship architecture & deployment workshop..."
-                        />
-                      </div>
+                {(!(certificate || issuedResult) || changingCertificate) && (
+                  <div className="min-w-0 space-y-4 rounded-lg border border-slate-200 bg-white p-4">
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => setCertMode("existing")}
+                        className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                          certMode === "existing"
+                            ? "border-primary bg-primary/5 text-slate-900"
+                            : "border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        <Link2 className="h-4 w-4 shrink-0 text-primary" />
+                        <span>Select Existing / Manual Certificate</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCertMode("new")}
+                        className={`flex min-h-[44px] items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
+                          certMode === "new"
+                            ? "border-primary bg-primary/5 text-slate-900"
+                            : "border-slate-200 bg-slate-50/70 text-slate-600 hover:bg-slate-100"
+                        }`}
+                      >
+                        <Award className="h-4 w-4 shrink-0 text-primary" />
+                        <span>Issue Brand-New Certificate</span>
+                      </button>
                     </div>
 
-                    <Button
-                      type="submit"
-                      disabled={certMut.isPending}
-                      className="h-auto min-h-[44px] w-full whitespace-normal break-all py-2.5 text-center sm:w-auto"
-                    >
-                      <Award className="mr-1.5 h-4 w-4 shrink-0" />
-                      <span className="min-w-0">
-                        {certMut.isPending
-                          ? "Issuing Certificate..."
-                          : `Issue & Mail Certificate to ${enquiry.certificate_email || enquiry.email}`}
-                      </span>
-                    </Button>
-                  </form>
+                    {certMode === "existing" ? (
+                      <div className="min-w-0 space-y-3">
+                        <div>
+                          <h3 className="text-sm font-semibold text-slate-900">
+                            Choose Manually Issued Certificate
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            Select any certificate already issued in Nexora Registry to link it to this enquiry and send it to{" "}
+                            <span className="break-all font-mono font-medium text-slate-700">
+                              {enquiry.certificate_email || enquiry.email}
+                            </span>
+                            .
+                          </p>
+                        </div>
+
+                        <div className="relative">
+                          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                          <Input
+                            value={certSearch}
+                            onChange={(e) => setCertSearch(e.target.value)}
+                            placeholder="Search by cert number (NDS-...), holder name, email, or title..."
+                            className="h-11 pl-9 sm:h-9"
+                          />
+                        </div>
+
+                        <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/60 p-2">
+                          {loadingManualCerts ? (
+                            <div className="space-y-2 p-1">
+                              <Skeleton className="h-14 w-full" />
+                              <Skeleton className="h-14 w-full" />
+                            </div>
+                          ) : (manualCertsData?.certificates ?? []).length === 0 ? (
+                            <p className="px-3 py-6 text-center text-xs text-slate-500">
+                              No existing certificates matched your search. You can switch to &ldquo;Issue Brand-New Certificate&rdquo; above.
+                            </p>
+                          ) : (
+                            [...(manualCertsData?.certificates ?? [])]
+                              .sort((a, b) => {
+                                const targetEmail = (enquiry.certificate_email || enquiry.email).toLowerCase();
+                                const aMatch = Number(a.holder?.email?.toLowerCase() === targetEmail);
+                                const bMatch = Number(b.holder?.email?.toLowerCase() === targetEmail);
+                                return bMatch - aMatch;
+                              })
+                              .map((item) => {
+                              const isSelected = selectedExistingCertId === item.id;
+                              const isRevoked = item.status === "revoked";
+                              const targetEmail = (enquiry.certificate_email || enquiry.email).toLowerCase();
+                              const matchesClientEmail =
+                                item.holder?.email?.toLowerCase() === targetEmail;
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  disabled={isRevoked}
+                                  onClick={() => setSelectedExistingCertId(item.id)}
+                                  className={`flex w-full min-w-0 flex-col gap-1.5 rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
+                                    isSelected
+                                      ? "border-primary bg-primary/5 ring-1 ring-primary"
+                                      : "border-slate-200 bg-white hover:bg-slate-50"
+                                  }`}
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="font-mono text-xs font-semibold text-slate-900">
+                                      {item.certificate_number}
+                                    </span>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      {matchesClientEmail && (
+                                        <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                                          Matches Client Email
+                                        </span>
+                                      )}
+                                      <span
+                                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                                          isRevoked
+                                            ? "bg-red-100 text-red-700"
+                                            : "bg-emerald-100 text-emerald-700"
+                                        }`}
+                                      >
+                                        {item.status}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <p className="min-w-0 break-words text-sm font-medium text-slate-900">
+                                    {item.title}
+                                  </p>
+                                  <p className="min-w-0 break-all text-xs text-slate-500">
+                                    Holder: {item.holder?.name || "—"} ({item.holder?.email || "—"}) · Issued {item.issued_at}
+                                  </p>
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+
+                        <Button
+                          type="button"
+                          disabled={!selectedExistingCertId || attachCertMut.isPending}
+                          onClick={() => attachCertMut.mutate()}
+                          className="h-auto min-h-[44px] w-full whitespace-normal break-all py-2.5 text-center sm:w-auto"
+                        >
+                          <Send className="mr-1.5 h-4 w-4 shrink-0" />
+                          <span className="min-w-0">
+                            {attachCertMut.isPending
+                              ? "Linking & Sending Certificate..."
+                              : `Attach & Send Selected Certificate to ${enquiry.certificate_email || enquiry.email}`}
+                          </span>
+                        </Button>
+                      </div>
+                    ) : (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          certMut.mutate();
+                        }}
+                        className="min-w-0 space-y-3"
+                      >
+                        <h3 className="text-sm font-semibold text-slate-900">
+                          Issue Official Verifiable Certificate
+                        </h3>
+
+                        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+                          <div className="min-w-0 space-y-1 sm:col-span-2">
+                            <Label htmlFor="cert-title">Certificate Title</Label>
+                            <Input
+                              id="cert-title"
+                              required
+                              value={certTitle}
+                              onChange={(e) => setCertTitle(e.target.value)}
+                              placeholder="Startup & Entrepreneurial Training Completion"
+                              className="h-11 sm:h-9"
+                            />
+                          </div>
+                          <div className="min-w-0 space-y-1">
+                            <Label htmlFor="cert-type">Credential Type</Label>
+                            <Input
+                              id="cert-type"
+                              required
+                              value={certType}
+                              onChange={(e) => setCertType(e.target.value)}
+                              placeholder="Training / Internship / Completion"
+                              className="h-11 sm:h-9"
+                            />
+                          </div>
+                          <div className="min-w-0 space-y-1">
+                            <Label htmlFor="cert-program">Program / Service</Label>
+                            <Input
+                              id="cert-program"
+                              value={certProgram}
+                              onChange={(e) => setCertProgram(e.target.value)}
+                              placeholder="Startup & Entrepreneurial Support"
+                              className="h-11 sm:h-9"
+                            />
+                          </div>
+                          <div className="min-w-0 space-y-1 sm:col-span-2">
+                            <Label htmlFor="cert-desc">Notes / Achievements (optional)</Label>
+                            <Textarea
+                              id="cert-desc"
+                              rows={2}
+                              value={certDescription}
+                              onChange={(e) => setCertDescription(e.target.value)}
+                              placeholder="Completed entrepreneurship architecture & deployment workshop..."
+                            />
+                          </div>
+                        </div>
+
+                        <Button
+                          type="submit"
+                          disabled={certMut.isPending}
+                          className="h-auto min-h-[44px] w-full whitespace-normal break-all py-2.5 text-center sm:w-auto"
+                        >
+                          <Award className="mr-1.5 h-4 w-4 shrink-0" />
+                          <span className="min-w-0">
+                            {certMut.isPending
+                              ? "Issuing Certificate..."
+                              : `Issue & Mail Certificate to ${enquiry.certificate_email || enquiry.email}`}
+                          </span>
+                        </Button>
+                      </form>
+                    )}
+                  </div>
                 )}
               </TabsContent>
             </Tabs>

@@ -405,6 +405,7 @@ function ActiveEnquiryDetail({
 
   // Payment is strictly locked until an admin qualifies the enquiry (payment_status !== "none").
   const isPaymentQualified = enquiry.payment_status !== "none";
+  const isVerified = enquiry.payment_status === "verified";
   const hasCustomQr = Boolean(enquiry.custom_qr_url);
   const hasFee = Boolean(enquiry.fee_amount && enquiry.fee_amount > 0);
   const hasPayment =
@@ -648,13 +649,15 @@ function ActiveEnquiryDetail({
       <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            {!hasPayment ? (
+            {!(hasPayment || isVerified) ? (
               <Camera className="h-4 w-4 text-primary" aria-hidden="true" />
             ) : (
               <QrCode className="h-4 w-4 text-primary" aria-hidden="true" />
             )}
             <h3 className="text-base font-semibold text-foreground">
-              {!hasPayment ? "Photo Submission & Verification Status" : "Fee Payment & UTR Verification"}
+              {!(hasPayment || isVerified)
+                ? "Photo Submission & Verification Status"
+                : "Fee Payment & UTR Verification"}
             </h3>
           </div>
           <span
@@ -664,7 +667,36 @@ function ActiveEnquiryDetail({
           </span>
         </div>
 
-        {!hasPayment ? (
+        {isVerified ? (
+          <div className="mt-4 flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">Payment Verified</p>
+                <p className="mt-0.5 text-emerald-800">
+                  {hasFee && (
+                    <>
+                      Amount: <strong className="font-mono">{formatInr(enquiry.fee_amount)}</strong>
+                      {enquiry.utr_number ? " · " : ""}
+                    </>
+                  )}
+                  {enquiry.utr_number ? (
+                    <>
+                      UTR: <strong className="font-mono">{enquiry.utr_number}</strong>
+                    </>
+                  ) : !hasFee ? (
+                    "Verified by administrator."
+                  ) : null}
+                </p>
+              </div>
+            </div>
+            {enquiry.payment_verified_at && (
+              <span className="font-mono text-xs text-emerald-800">
+                {format(new Date(enquiry.payment_verified_at), "dd MMM yyyy, hh:mm a")}
+              </span>
+            )}
+          </div>
+        ) : !hasPayment ? (
           <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/70 p-4 text-sm">
             <p className="font-semibold text-amber-950">
               Your status is currently pending review
@@ -673,7 +705,7 @@ function ActiveEnquiryDetail({
               Please send your recent photograph to our official email address (
               <a
                 href={photoMailtoHref}
-                className="break-all font-mono font-semibold underline hover:text-amber-950"
+                className="break-all font-mono font-semibold underline hover:text-amber-950 sm:break-normal"
               >
                 {COMPANY.email}
               </a>
@@ -697,28 +729,6 @@ function ActiveEnquiryDetail({
                 Copy Email Address
               </Button>
             </div>
-          </div>
-        ) : enquiry.payment_status === "verified" ? (
-          <div className="mt-4 flex flex-col gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-2.5">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-              <div>
-                <p className="font-semibold">Payment Verified</p>
-                <p className="mt-0.5 text-emerald-800">
-                  {hasFee && (
-                    <>
-                      Amount: <strong className="font-mono">{formatInr(enquiry.fee_amount)}</strong> ·{" "}
-                    </>
-                  )}
-                  UTR: <strong className="font-mono">{enquiry.utr_number}</strong>
-                </p>
-              </div>
-            </div>
-            {enquiry.payment_verified_at && (
-              <span className="font-mono text-xs text-emerald-800">
-                {format(new Date(enquiry.payment_verified_at), "dd MMM yyyy, hh:mm a")}
-              </span>
-            )}
           </div>
         ) : (
           <div className="mt-4 space-y-4">

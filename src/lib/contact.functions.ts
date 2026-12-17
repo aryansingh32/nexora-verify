@@ -26,6 +26,7 @@ export interface SubmitEnquiryResult {
   dbSaved: boolean;
   schemaReady: boolean;
   autoEmailSent: boolean;
+  autoPaymentActivated?: boolean;
   provider?: string;
 }
 
@@ -146,9 +147,14 @@ async function postEnquiryRow(
 
 async function saveEnquiryToSupabase(
   data: ContactInput,
-): Promise<{ dbSaved: boolean; schemaReady: boolean; enquiryId?: string }> {
+): Promise<{
+  dbSaved: boolean;
+  schemaReady: boolean;
+  enquiryId?: string;
+  autoPaymentActivated: boolean;
+}> {
   const url = getServerEnvVar("SUPABASE_URL") || getServerEnvVar("VITE_SUPABASE_URL");
-  if (!url) return { dbSaved: false, schemaReady: false };
+  if (!url) return { dbSaved: false, schemaReady: false, autoPaymentActivated: false };
 
   const publishableKey =
     getServerEnvVar("SUPABASE_PUBLISHABLE_KEY") ||
@@ -161,11 +167,16 @@ async function saveEnquiryToSupabase(
       ? data.service || "Startup & Entrepreneurial Guide, Training & Support"
       : data.service || "";
 
-  const { userId, token } = await resolveVerifiedUserId(
-    url,
-    publishableKey,
-    data.accessToken,
-  );
+  const [{ userId, token }, paymentMod] = await Promise.all([
+    resolveVerifiedUserId(url, publishableKey, data.accessToken),
+    import("./payment-resolution.server"),
+  ]);
+
+  const autoPay = await paymentMod.resolveAutoPaymentForSubmission({
+    service: resolvedService || null,
+    course_name: data.courseName || null,
+    branch_name: data.branchName || null,
+  });
 
   const basePayload = {
     name: data.name,
@@ -177,21 +188,53 @@ async function saveEnquiryToSupabase(
     message: data.message,
   };
 
-  // Enquiries always enter as 'submitted' with no payment/QR unlocked until an admin qualifies them.
+  // Enquiries stay in 'submitted' with no QR/fee unless per-service or per-branch Auto Payment is enabled.
   const extendedPayload = {
     ...basePayload,
     enquiry_type: data.enquiryType,
     course_name: data.courseName || null,
     branch_name: data.branchName || null,
     user_id: userId,
-    status: "submitted",
-    payment_status: "none",
-    fee_amount: null,
-    upi_id: null,
-    custom_qr_url: null,
-    payment_note: null,
+    status: autoPay ? "payment_pending" : "submitted",
+    payment_status: autoPay ? "pending" : "none",
+    fee_amount: autoPay ? autoPay.feeAmount : null,
+    upi_id: autoPay ? autoPay.upiId : null,
+    custom_qr_url: autoPay ? autoPay.customQrUrl : null,
+    payment_note: autoPay ? autoPay.paymentNote : null,
     certificate_email: data.email.toLowerCase(),
     certificate_email_verified: false,
+  };
+
+  const logAutoPaymentWelcome = async (enquiryId?: string) => {
+    if (!autoPay || !enquiryId || !serviceKey) return;
+    try {
+      const amountLabel =
+        autoPay.feeAmount && autoPay.feeAmount > 0
+          ? `INR ${autoPay.feeAmount.toLocaleString("en-IN")}`
+          : "Payment QR";
+      const headers: Record<string, string> = {
+        apikey: serviceKey,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      };
+      if (!serviceKey.startsWith("sb_")) {
+        headers["Authorization"] = `Bearer ${serviceKey}`;
+      }
+      await fetch(`${url}/rest/v1/enquiry_messages`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          enquiry_id: enquiryId,
+          sender_role: "admin",
+          sender_name: "Nexora Billing",
+          body: `Instant payment enabled for ${autoPay.sourceLabel} (${amountLabel}${
+            autoPay.upiId ? ` · ${autoPay.upiId}` : ""
+          }). Scan the QR code below and submit your UTR number to continue.`,
+        }),
+      });
+    } catch {
+      // Non-fatal informational thread message
+    }
   };
 
   const attempts: Array<{ apiKey: string; bearer: string | null; canRead: boolean }> = [];
@@ -215,9 +258,11 @@ async function saveEnquiryToSupabase(
         attempt.canRead,
       );
       if (res.ok) {
+        await logAutoPaymentWelcome(res.id);
         return {
           dbSaved: true,
           schemaReady: true,
+          autoPaymentActivated: Boolean(autoPay),
           ...(res.id ? { enquiryId: res.id } : {}),
         };
       }
@@ -248,9 +293,11 @@ async function saveEnquiryToSupabase(
           attempt.canRead,
         );
         if (midRes.ok) {
+          await logAutoPaymentWelcome(midRes.id);
           return {
             dbSaved: true,
             schemaReady: true,
+            autoPaymentActivated: Boolean(autoPay),
             ...(midRes.id ? { enquiryId: midRes.id } : {}),
           };
         }
@@ -271,6 +318,7 @@ async function saveEnquiryToSupabase(
           return {
             dbSaved: true,
             schemaReady: false,
+            autoPaymentActivated: false,
             ...(fallbackRes.id ? { enquiryId: fallbackRes.id } : {}),
           };
         }
@@ -282,7 +330,7 @@ async function saveEnquiryToSupabase(
     }
   }
 
-  return { dbSaved: false, schemaReady: false };
+  return { dbSaved: false, schemaReady: false, autoPaymentActivated: false };
 }
 
 export const submitEnquiry = createServerFn({ method: "POST" })
@@ -320,6 +368,7 @@ export const submitEnquiry = createServerFn({ method: "POST" })
       dbSaved: saveResult.dbSaved,
       schemaReady: saveResult.schemaReady,
       autoEmailSent: mailResult.sent,
+      autoPaymentActivated: saveResult.autoPaymentActivated,
       ...(mailResult.provider ? { provider: mailResult.provider } : {}),
     };
   });

@@ -26,10 +26,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  bulkSetCourseAutoPayment,
   deleteProgramBranch,
   deleteProgramCourse,
   getAdminGlobalPaymentSettings,
   getAdminProgramCatalog,
+  toggleBranchAutoPayment,
   upsertGlobalPaymentSettings,
   upsertProgramBranch,
   upsertProgramCourse,
@@ -52,6 +54,7 @@ interface BranchEditorState {
   upiId: string;
   customQrUrl: string;
   paymentNote: string;
+  autoPaymentEnabled: boolean;
   sortOrder: string;
   isActive: boolean;
 }
@@ -167,6 +170,7 @@ export function StartupCatalogManager() {
           upiId: st.upiId.trim(),
           customQrUrl: st.customQrUrl.trim(),
           paymentNote: st.paymentNote.trim(),
+          autoPaymentEnabled: st.autoPaymentEnabled,
           sortOrder: Number.parseInt(st.sortOrder, 10) || 10,
           isActive: st.isActive,
         },
@@ -190,6 +194,34 @@ export function StartupCatalogManager() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const toggleBranchAutoMut = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      toggleBranchAutoPayment({ data: { id, enabled } }),
+    onSuccess: (res) => {
+      toast.success(
+        res.branch.auto_payment_enabled
+          ? `Auto Payment enabled for ${res.branch.name}`
+          : `Auto Payment disabled for ${res.branch.name}`,
+      );
+      invalidateAll();
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const bulkAutoPayMut = useMutation({
+    mutationFn: ({ courseId, enabled }: { courseId: string; enabled: boolean }) =>
+      bulkSetCourseAutoPayment({ data: { courseId, enabled } }),
+    onSuccess: (res) => {
+      toast.success(
+        res.enabled
+          ? "Auto Payment enabled for all branches in this course"
+          : "Auto Payment disabled for all branches in this course",
+      );
+      invalidateAll();
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   function openNewBranch(course: ProgramCourse) {
     setBranchModal({
       courseId: course.id,
@@ -198,6 +230,7 @@ export function StartupCatalogManager() {
       upiId: "",
       customQrUrl: "",
       paymentNote: `${course.name} Startup Program`,
+      autoPaymentEnabled: false,
       sortOrder: String(course.branches.length + 1),
       isActive: true,
     });
@@ -212,6 +245,7 @@ export function StartupCatalogManager() {
       upiId: b.upi_id ?? "",
       customQrUrl: b.custom_qr_url ?? "",
       paymentNote: b.payment_note ?? "",
+      autoPaymentEnabled: Boolean(b.auto_payment_enabled),
       sortOrder: String(b.sort_order),
       isActive: b.is_active,
     });
@@ -392,18 +426,46 @@ export function StartupCatalogManager() {
                 {activeCourse ? `${activeCourse.name} Branches & Fee Schedule` : "Branches"}
               </h2>
               <p className="text-xs text-slate-500">
-                Set individual branch fees and optional branch-specific UPI QR codes for the Startup Guide form.
+                Set individual branch fees, Auto Payment mode (shows payment right after enquiry), and optional branch UPI QR overrides.
               </p>
             </div>
             {activeCourse && Boolean(data?.schemaReady) && (
-              <Button
-                size="sm"
-                onClick={() => openNewBranch(activeCourse)}
-                className="min-h-[44px] w-full shrink-0 sm:min-h-0 sm:w-auto"
-              >
-                <Plus className="mr-1.5 h-3.5 w-3.5" />
-                Add Branch
-              </Button>
+              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <div className="grid grid-cols-2 gap-2 sm:flex">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={bulkAutoPayMut.isPending}
+                    onClick={() =>
+                      bulkAutoPayMut.mutate({ courseId: activeCourse.id, enabled: true })
+                    }
+                    className="min-h-[40px] px-2.5 text-xs sm:min-h-0"
+                  >
+                    Auto Pay: All ON
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={bulkAutoPayMut.isPending}
+                    onClick={() =>
+                      bulkAutoPayMut.mutate({ courseId: activeCourse.id, enabled: false })
+                    }
+                    className="min-h-[40px] px-2.5 text-xs sm:min-h-0"
+                  >
+                    Auto Pay: All OFF
+                  </Button>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => openNewBranch(activeCourse)}
+                  className="min-h-[44px] w-full shrink-0 sm:min-h-0 sm:w-auto"
+                >
+                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  Add Branch
+                </Button>
+              </div>
             )}
           </div>
 
@@ -460,6 +522,33 @@ export function StartupCatalogManager() {
                     </div>
                   </div>
 
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex items-center justify-between gap-3 rounded-md border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="block font-medium text-slate-800">Auto Payment</span>
+                      <span className="block text-[11px] text-slate-500">
+                        {b.auto_payment_enabled
+                          ? "Enabled — shows QR right after enquiry"
+                          : "Disabled — admin review before QR"}
+                      </span>
+                    </div>
+                    <Switch
+                      aria-label={`Toggle Auto Payment for ${b.name}`}
+                      checked={Boolean(b.auto_payment_enabled)}
+                      disabled={toggleBranchAutoMut.isPending}
+                      onCheckedChange={(checked) => {
+                        if (!data?.schemaReady) {
+                          toast.info("Run database migrations first to toggle Auto Payment.");
+                          return;
+                        }
+                        toggleBranchAutoMut.mutate({ id: b.id, enabled: checked });
+                      }}
+                      className="shrink-0"
+                    />
+                  </div>
+
                   <div onClick={(e) => e.stopPropagation()}>
                     <Button
                       type="button"
@@ -485,6 +574,7 @@ export function StartupCatalogManager() {
                   <TableHead>Branch / Stream</TableHead>
                   <TableHead>Program Fee</TableHead>
                   <TableHead>QR Override</TableHead>
+                  <TableHead>Auto Payment</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Edit</TableHead>
                 </TableRow>
@@ -492,7 +582,7 @@ export function StartupCatalogManager() {
               <TableBody>
                 {!activeCourse || activeCourse.branches.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="h-32 text-center text-slate-500">
+                    <TableCell colSpan={7} className="h-32 text-center text-slate-500">
                       No branches configured for this course yet.
                     </TableCell>
                   </TableRow>
@@ -527,6 +617,29 @@ export function StartupCatalogManager() {
                         ) : (
                           <span className="text-slate-400">Uses Startup QR</span>
                         )}
+                      </TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            aria-label={`Toggle Auto Payment for ${b.name}`}
+                            checked={Boolean(b.auto_payment_enabled)}
+                            disabled={toggleBranchAutoMut.isPending}
+                            onCheckedChange={(checked) => {
+                              if (!data?.schemaReady) {
+                                toast.info("Run database migrations first to toggle Auto Payment.");
+                                return;
+                              }
+                              toggleBranchAutoMut.mutate({ id: b.id, enabled: checked });
+                            }}
+                          />
+                          <span
+                            className={`text-xs font-medium ${
+                              b.auto_payment_enabled ? "text-emerald-700" : "text-slate-400"
+                            }`}
+                          >
+                            {b.auto_payment_enabled ? "Auto ON" : "Manual"}
+                          </span>
+                        </div>
                       </TableCell>
                       <TableCell>
                         <Badge variant={b.is_active ? "default" : "secondary"}>
@@ -739,6 +852,25 @@ export function StartupCatalogManager() {
                     note={branchModal.paymentNote || branchModal.name}
                   />
                 </div>
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 sm:col-span-2">
+                  <div className="min-w-0 flex-1">
+                    <Label htmlFor="branch-auto-pay" className="text-sm font-medium">
+                      Auto Payment (show QR immediately after enquiry)
+                    </Label>
+                    <p className="text-xs text-slate-500">
+                      Skip pending photo approval for this branch and show payment QR + fee immediately using branch UPI/QR or Global Default.
+                    </p>
+                  </div>
+                  <Switch
+                    id="branch-auto-pay"
+                    checked={branchModal.autoPaymentEnabled}
+                    onCheckedChange={(c) =>
+                      setBranchModal((p) => (p ? { ...p, autoPaymentEnabled: c } : p))
+                    }
+                    className="shrink-0"
+                  />
+                </div>
+
                 <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2.5 sm:col-span-2">
                   <Label htmlFor="branch-active" className="min-w-0 flex-1">
                     Active in dropdown

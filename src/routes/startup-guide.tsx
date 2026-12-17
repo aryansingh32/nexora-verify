@@ -140,7 +140,11 @@ function StartupGuidePage() {
         },
       });
 
-      toast.success("Application saved — opening My Enquiries.");
+      toast.success(
+        res?.autoPaymentActivated
+          ? "Application saved — payment QR is ready in My Enquiries."
+          : "Application saved — opening My Enquiries.",
+      );
       navigate({
         to: "/my-enquiries",
         search: res?.enquiryId ? { id: res.enquiryId } : {},

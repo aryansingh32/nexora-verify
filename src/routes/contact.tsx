@@ -147,6 +147,10 @@ function ContactPage() {
     }
   }, [emailInput, nameInput, user]);
 
+  const selectedServiceItem = servicesCatalog.find((s) => s.title === selectedService);
+  const isTraining = enquiryType === "training";
+  const requiresPortal = isTraining || Boolean(selectedServiceItem?.auto_payment_enabled);
+
   const emailSuggestion = emailInput ? getSuggestedEmailCorrection(emailInput) : null;
 
   function selectEnquiryType(nextType: "project" | "training") {
@@ -186,8 +190,8 @@ function ContactPage() {
       if (!branchName) nextErrors.branchName = "Select your branch / specialization.";
     }
 
-    if (enquiryType === "training" && !user && passwordInput.length < 6) {
-      nextErrors.password = "Enter a password (at least 6 characters) for your training portal account.";
+    if (requiresPortal && !user && passwordInput.length < 6) {
+      nextErrors.password = "Enter a password (at least 6 characters) for your client portal account.";
     }
 
     if (Object.keys(nextErrors).length > 0 || !parsed.success) {
@@ -202,7 +206,7 @@ function ContactPage() {
     try {
       let accessToken = session?.access_token;
 
-      if (enquiryType === "training" && !user) {
+      if (requiresPortal && !user) {
         const authResult = await authenticateOrProvisionClient({
           email: parsed.data.email,
           password: passwordInput,
@@ -237,7 +241,7 @@ function ContactPage() {
         },
       });
 
-      if (enquiryType === "project" || !accessToken) {
+      if (!accessToken || (!isTraining && !res?.autoPaymentActivated && !requiresPortal)) {
         const mailtoUrl = buildMailtoUrl(parsed.data, COMPANY.email);
         const gmailUrl = buildGmailComposeUrl(parsed.data, COMPANY.email);
         setSubmittedState({
@@ -254,9 +258,11 @@ function ContactPage() {
       }
 
       toast.success(
-        user
-          ? "Training enquiry saved — opening My Enquiries."
-          : "Account ready & training enquiry saved — opening My Enquiries.",
+        res?.autoPaymentActivated
+          ? "Enquiry saved — opening My Enquiries with payment ready."
+          : user
+            ? "Enquiry saved — opening My Enquiries."
+            : "Account ready & enquiry saved — opening My Enquiries.",
       );
       navigate({
         to: "/my-enquiries",
@@ -283,8 +289,6 @@ function ContactPage() {
       toast.error("Could not copy automatically.");
     }
   }
-
-  const isTraining = enquiryType === "training";
 
   return (
     <SiteLayout>
@@ -635,7 +639,7 @@ function ContactPage() {
                 />
               </Field>
 
-              {isTraining && !authLoading && !user && (
+              {requiresPortal && !authLoading && !user && (
                 <div className="rounded-xl border border-border bg-surface p-4 sm:p-5">
                   <div className="flex items-start gap-2.5">
                     <UserPlus className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
@@ -644,7 +648,7 @@ function ContactPage() {
                         Set an account password (email + password only)
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
-                        No email verification step needed. Submitting creates your training account with the email above and opens My Enquiries immediately.
+                        No email verification step needed. Submitting creates your portal account with the email above and opens My Enquiries immediately.
                       </p>
                     </div>
                   </div>
@@ -680,20 +684,20 @@ function ContactPage() {
 
               <Button type="submit" size="lg" className="h-11 w-full sm:w-auto" disabled={pending}>
                 {pending ? (
-                  isTraining
+                  requiresPortal
                     ? user
                       ? "Saving & opening My Enquiries..."
                       : "Creating account & opening portal..."
                     : "Sending enquiry..."
                 ) : (
                   <>
-                    {isTraining ? "Submit & Open My Enquiries" : "Send Project Enquiry"}{" "}
+                    {requiresPortal ? "Submit & Open My Enquiries" : "Send Project Enquiry"}{" "}
                     <Send className="size-4" aria-hidden="true" />
                   </>
                 )}
               </Button>
               <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {isTraining ? (
+                {requiresPortal ? (
                   <>
                     <Lock className="size-3.5 text-primary" aria-hidden="true" />
                     Opens your cookie-authenticated My Enquiries workspace for payment QR, Training &amp; Certification.

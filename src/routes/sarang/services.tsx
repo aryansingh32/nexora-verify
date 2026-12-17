@@ -36,6 +36,7 @@ import { formatInr } from "@/lib/enquiry-status";
 import {
   deleteServiceItem,
   getAdminServicesCatalog,
+  toggleServiceAutoPayment,
   upsertServiceItem,
   type CatalogService,
 } from "@/lib/services.functions";
@@ -65,6 +66,7 @@ interface EditorState {
   upiId: string;
   customQrUrl: string;
   paymentNote: string;
+  autoPaymentEnabled: boolean;
   isActive: boolean;
   sortOrder: string;
 }
@@ -80,6 +82,7 @@ const EMPTY_EDITOR: EditorState = {
   upiId: "",
   customQrUrl: "",
   paymentNote: "",
+  autoPaymentEnabled: false,
   isActive: true,
   sortOrder: "10",
 };
@@ -97,6 +100,7 @@ function toEditorState(service: CatalogService): EditorState {
     upiId: service.upi_id ?? "",
     customQrUrl: service.custom_qr_url ?? "",
     paymentNote: service.payment_note ?? "",
+    autoPaymentEnabled: Boolean(service.auto_payment_enabled),
     isActive: service.is_active,
     sortOrder: String(service.sort_order),
   };
@@ -142,6 +146,7 @@ function AdminServicesPage() {
           upiId: state.upiId.trim(),
           customQrUrl: state.customQrUrl.trim(),
           paymentNote: state.paymentNote.trim(),
+          autoPaymentEnabled: state.autoPaymentEnabled,
           isActive: state.isActive,
           sortOrder: Number.parseInt(state.sortOrder, 10) || 10,
         },
@@ -151,6 +156,7 @@ function AdminServicesPage() {
       toast.success("Service & payment QR saved");
       setEditing(null);
       queryClient.invalidateQueries({ queryKey: ["admin-services"] });
+      queryClient.invalidateQueries({ queryKey: ["public-services-catalog"] });
     },
     onError: (err: Error) => toast.error(err.message || "Could not save service"),
   });
@@ -161,6 +167,22 @@ function AdminServicesPage() {
       toast.success("Service removed");
       setEditing(null);
       queryClient.invalidateQueries({ queryKey: ["admin-services"] });
+      queryClient.invalidateQueries({ queryKey: ["public-services-catalog"] });
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const toggleAutoPayMut = useMutation({
+    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
+      toggleServiceAutoPayment({ data: { id, enabled } }),
+    onSuccess: (res) => {
+      toast.success(
+        res.service.auto_payment_enabled
+          ? `Auto Payment enabled for ${res.service.title}`
+          : `Auto Payment disabled for ${res.service.title}`,
+      );
+      queryClient.invalidateQueries({ queryKey: ["admin-services"] });
+      queryClient.invalidateQueries({ queryKey: ["public-services-catalog"] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -326,6 +348,33 @@ function AdminServicesPage() {
                     </div>
                   </div>
 
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="flex items-center justify-between gap-3 rounded-md border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <span className="block font-medium text-slate-800">Auto Payment</span>
+                      <span className="block text-[11px] text-slate-500">
+                        {service.auto_payment_enabled
+                          ? "Enabled — shows QR right after enquiry"
+                          : "Disabled — admin review before QR"}
+                      </span>
+                    </div>
+                    <Switch
+                      aria-label={`Toggle Auto Payment for ${service.title}`}
+                      checked={Boolean(service.auto_payment_enabled)}
+                      disabled={toggleAutoPayMut.isPending}
+                      onCheckedChange={(checked) => {
+                        if (!service.id) {
+                          toast.info("Open Edit & QR and save this service once to persist Auto Payment.");
+                          return;
+                        }
+                        toggleAutoPayMut.mutate({ id: service.id, enabled: checked });
+                      }}
+                      className="shrink-0"
+                    />
+                  </div>
+
                   <div onClick={(e) => e.stopPropagation()}>
                     <Button
                       type="button"
@@ -352,6 +401,7 @@ function AdminServicesPage() {
                     <TableHead>Service Name &amp; Summary</TableHead>
                     <TableHead>Default Fee</TableHead>
                     <TableHead>UPI / Custom QR</TableHead>
+                    <TableHead>Auto Payment</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Configure</TableHead>
                   </TableRow>
@@ -364,6 +414,7 @@ function AdminServicesPage() {
                         <TableCell><Skeleton className="h-4 w-56" /></TableCell>
                         <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                         <TableCell><Skeleton className="h-10 w-24" /></TableCell>
+                        <TableCell><Skeleton className="h-6 w-20" /></TableCell>
                         <TableCell><Skeleton className="h-4 w-16" /></TableCell>
                         <TableCell className="text-right"><Skeleton className="ml-auto h-8 w-24" /></TableCell>
                       </TableRow>
@@ -423,6 +474,29 @@ function AdminServicesPage() {
                                 </code>
                               )}
                             </div>
+                          </div>
+                        </TableCell>
+                        <TableCell onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              aria-label={`Toggle Auto Payment for ${service.title}`}
+                              checked={Boolean(service.auto_payment_enabled)}
+                              disabled={toggleAutoPayMut.isPending}
+                              onCheckedChange={(checked) => {
+                                if (!service.id) {
+                                  toast.info("Click Edit & QR and save once before toggling Auto Payment.");
+                                  return;
+                                }
+                                toggleAutoPayMut.mutate({ id: service.id, enabled: checked });
+                              }}
+                            />
+                            <span
+                              className={`text-xs font-medium ${
+                                service.auto_payment_enabled ? "text-emerald-700" : "text-slate-400"
+                              }`}
+                            >
+                              {service.auto_payment_enabled ? "Auto ON" : "Manual"}
+                            </span>
                           </div>
                         </TableCell>
                         <TableCell>
@@ -634,6 +708,27 @@ function AdminServicesPage() {
                     }
                     placeholder="Mentorship, Architecture, Deployment"
                     className="h-11 sm:h-9"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 sm:col-span-2">
+                  <div className="min-w-0 flex-1">
+                    <Label htmlFor="svc-auto-pay" className="text-sm font-medium">
+                      Auto Payment (show QR right after enquiry)
+                    </Label>
+                    <p className="text-xs text-slate-500">
+                      When enabled, clients selecting this service unlock the payment QR immediately after submitting (using service fee/QR or Global Default). For branch courses, toggle per-branch inside Courses &amp; Fees.
+                    </p>
+                  </div>
+                  <Switch
+                    id="svc-auto-pay"
+                    checked={editing.autoPaymentEnabled}
+                    onCheckedChange={(checked) =>
+                      setEditing((prev) =>
+                        prev ? { ...prev, autoPaymentEnabled: checked } : prev,
+                      )
+                    }
+                    className="shrink-0"
                   />
                 </div>
 

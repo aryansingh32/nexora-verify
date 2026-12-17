@@ -80,6 +80,17 @@ export const issueEnquiryCertificateSchema = z.object({
   siteOrigin: z.string().trim().max(255).optional().or(z.literal("")),
 });
 
+export const attachEnquiryCertificateSchema = z.object({
+  id: z.string().uuid(),
+  certificateId: z.string().uuid(),
+  siteOrigin: z.string().trim().max(255).optional().or(z.literal("")),
+});
+
+export const searchManualCertificatesSchema = z.object({
+  search: z.string().trim().max(120).optional().or(z.literal("")),
+  limit: z.number().int().min(1).max(200).default(80),
+});
+
 export const enquiryStageSchema = z.object({
   id: z.string().uuid(),
   status: z.enum([
