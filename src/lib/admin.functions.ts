@@ -4,6 +4,7 @@ import {
   adminEnquiryMessageSchema,
   certificateSchema,
   enquiryFeeSchema,
+  enquiryStageSchema,
   holderSchema,
   idSchema,
   issueEnquiryCertificateSchema,
@@ -443,7 +444,7 @@ export const verifyEnquiryPayment = createServerFn({ method: "POST" })
       sender_role: "admin",
       sender_name: "Nexora Verification",
       body: data.approved
-        ? `Payment verified for UTR ${enquiry.utr_number}. Please double-verify your certificate delivery email so we can issue and mail your credential.`
+        ? `Payment verified for UTR ${enquiry.utr_number}. Next stage: Training, followed by Certification — please verify your certificate delivery email.`
         : `Payment verification failed for UTR ${enquiry.utr_number || "submitted"}. Reason: ${failReason}`,
     });
 
@@ -610,6 +611,39 @@ export const markEnquiryCertificateSent = createServerFn({ method: "POST" })
       .eq("id", data.id);
     if (error) throw new Error(error.message);
     return { ok: true as const };
+  });
+
+export const setEnquiryStage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => enquiryStageSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const m = await import("./admin.server");
+    await m.assertAdmin(context.supabase, context.userId);
+
+    const { error } = await context.supabase
+      .from("contact_submissions")
+      .update({ status: data.status })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+
+    const stageMessages: Record<string, string> = {
+      training:
+        "Your enquiry has moved into the Training stage. Upon completion, your certificate will be issued to your verified email.",
+      verified: "Payment status confirmed. Ready for the Training stage.",
+      in_review: "An advisor is actively reviewing your enquiry.",
+    };
+    const msg = stageMessages[data.status];
+    if (msg) {
+      await context.supabase.from("enquiry_messages").insert({
+        enquiry_id: data.id,
+        sender_id: context.userId,
+        sender_role: "admin",
+        sender_name: "Nexora Team",
+        body: msg,
+      });
+    }
+
+    return { ok: true as const, status: data.status };
   });
 
 export const whoAmI = createServerFn({ method: "POST" })

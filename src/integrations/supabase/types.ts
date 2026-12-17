@@ -96,6 +96,7 @@ export type Database = {
           created_at: string
           custom_qr_url: string | null
           email: string
+          enquiry_type?: string
           fee_amount: number | null
           id: string
           message: string
@@ -123,6 +124,7 @@ export type Database = {
           created_at?: string
           custom_qr_url?: string | null
           email: string
+          enquiry_type?: string
           fee_amount?: number | null
           id?: string
           message: string
@@ -150,6 +152,7 @@ export type Database = {
           created_at?: string
           custom_qr_url?: string | null
           email?: string
+          enquiry_type?: string
           fee_amount?: number | null
           id?: string
           message?: string

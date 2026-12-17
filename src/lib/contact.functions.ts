@@ -5,6 +5,7 @@ import { COMPANY } from "./company";
 import { getServerEnvVar, sendServerEmail } from "./mailer.server";
 
 export const contactSchema = z.object({
+  enquiryType: z.enum(["project", "training"]).default("project"),
   name: z.string().trim().min(2, "Please enter your name").max(100),
   company: z.string().trim().max(120).optional().or(z.literal("")),
   email: z.string().trim().email("Enter a valid email address").max(255),
@@ -28,6 +29,7 @@ export interface SubmitEnquiryResult {
 
 function buildPlainText(data: ContactInput): string {
   return [
+    `Type: ${data.enquiryType === "training" ? "Training & Certification" : "Project Enquiry"}`,
     `Name: ${data.name}`,
     `Email: ${data.email}`,
     `Company: ${data.company || "-"}`,
@@ -192,9 +194,12 @@ async function saveEnquiryToSupabase(
   const serviceKey =
     getServerEnvVar("SUPABASE_SERVICE_ROLE_KEY") || getServerEnvVar("SUPABASE_SECRET_KEY");
 
+  const isTraining = data.enquiryType === "training";
   const [{ userId, token }, servicePayment] = await Promise.all([
     resolveVerifiedUserId(url, publishableKey, data.accessToken),
-    lookupServicePaymentDefaults(url, serviceKey || publishableKey, data.service),
+    isTraining
+      ? lookupServicePaymentDefaults(url, serviceKey || publishableKey, data.service)
+      : Promise.resolve(null),
   ]);
 
   const basePayload = {
@@ -210,6 +215,7 @@ async function saveEnquiryToSupabase(
   const hasAutoPayment = Boolean(servicePayment);
   const extendedPayload = {
     ...basePayload,
+    enquiry_type: data.enquiryType,
     user_id: userId,
     status: hasAutoPayment ? "payment_pending" : "submitted",
     payment_status: hasAutoPayment ? "pending" : "none",
@@ -253,15 +259,19 @@ async function saveEnquiryToSupabase(
         };
       }
 
-      // Retry without custom_qr_url in case only the first migration ran
-      if (res.status === 400 && res.errText.includes("custom_qr_url")) {
-        const withoutCustomQr = { ...extendedPayload } as Record<string, unknown>;
-        delete withoutCustomQr["custom_qr_url"];
+      // Retry without optional migration columns in case the DB schema is behind
+      if (
+        res.status === 400 &&
+        (res.errText.includes("custom_qr_url") || res.errText.includes("enquiry_type"))
+      ) {
+        const trimmedExtended = { ...extendedPayload } as Record<string, unknown>;
+        if (res.errText.includes("custom_qr_url")) delete trimmedExtended["custom_qr_url"];
+        if (res.errText.includes("enquiry_type")) delete trimmedExtended["enquiry_type"];
         const midRes = await postEnquiryRow(
           url,
           attempt.apiKey,
           attempt.bearer,
-          withoutCustomQr,
+          trimmedExtended,
           attempt.canRead,
         );
         if (midRes.ok) {

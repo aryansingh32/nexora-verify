@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Eye,
+  GraduationCap,
   Inbox,
   IndianRupee,
   Mail,
@@ -28,6 +29,7 @@ import {
   markEnquiryCertificateSent,
   sendAdminEnquiryMessage,
   setEnquiryFee,
+  setEnquiryStage,
   verifyEnquiryPayment,
 } from "@/lib/admin.functions";
 import {
@@ -119,7 +121,8 @@ const STATUS_FILTERS = [
   { value: "payment_submitted", label: "UTR Pending Verification" },
   { value: "verified", label: "Payment Verified" },
   { value: "payment_failed", label: "Payment Failed" },
-  { value: "completed", label: "Completed / Certified" },
+  { value: "training", label: "Training in Progress" },
+  { value: "completed", label: "Certification Issued" },
 ] as const;
 
 const ADMIN_UPI_STORAGE_KEY = "nexora_admin_upi_id";
@@ -544,6 +547,20 @@ function AdminEnquiryDialog({
     },
   });
 
+  const stageMut = useMutation({
+    mutationFn: (status: "in_review" | "training" | "verified") =>
+      setEnquiryStage({ data: { id: enquiry!.id, status } }),
+    onSuccess: (_, nextStatus) => {
+      toast.success(
+        nextStatus === "training"
+          ? "Moved enquiry to Training stage"
+          : "Stage updated",
+      );
+      refreshDetail();
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   const statusMeta = getEnquiryStatusMeta(enquiry?.status);
   const paymentMeta = getPaymentStatusMeta(enquiry?.payment_status);
 
@@ -605,6 +622,32 @@ function AdminEnquiryDialog({
                   <div className="sm:col-span-2">
                     <span className="block text-xs text-slate-500">Original Enquiry Message</span>
                     <p className="mt-1 whitespace-pre-wrap text-slate-800">{enquiry.message}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5 sm:col-span-2">
+                    <span className="text-xs font-medium text-slate-600">
+                      Workflow Stage Controls
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={enquiry.status === "in_review" ? "default" : "outline"}
+                        disabled={stageMut.isPending}
+                        onClick={() => stageMut.mutate("in_review")}
+                      >
+                        In Review
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={enquiry.status === "training" ? "default" : "outline"}
+                        disabled={stageMut.isPending}
+                        onClick={() => stageMut.mutate("training")}
+                      >
+                        <GraduationCap className="mr-1.5 h-3.5 w-3.5" />
+                        {enquiry.status === "training" ? "Training Active" : "Move to Training"}
+                      </Button>
+                    </div>
                   </div>
                 </div>
 
@@ -859,6 +902,23 @@ function AdminEnquiryDialog({
                     </p>
                   </div>
                 </div>
+
+                {enquiry.status === "verified" && !certificate && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950">
+                    <span>
+                      Payment verified — advance this client to the <strong>Training</strong> stage before issuing certification.
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={stageMut.isPending}
+                      onClick={() => stageMut.mutate("training")}
+                    >
+                      <GraduationCap className="mr-1.5 h-4 w-4" />
+                      Start Training Stage
+                    </Button>
+                  </div>
+                )}
 
                 {certificate || issuedResult ? (
                   <div className="rounded-lg border border-emerald-200 bg-white p-4 space-y-3">

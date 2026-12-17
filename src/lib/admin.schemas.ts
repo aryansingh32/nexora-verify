@@ -78,3 +78,15 @@ export const issueEnquiryCertificateSchema = z.object({
   description: z.string().trim().max(1200).optional().or(z.literal("")),
   siteOrigin: z.string().trim().max(255).optional().or(z.literal("")),
 });
+
+export const enquiryStageSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum([
+    "submitted",
+    "in_review",
+    "payment_pending",
+    "verified",
+    "training",
+    "completed",
+  ]),
+});

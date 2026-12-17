@@ -5,6 +5,7 @@ export type EnquiryStatusKey =
   | "payment_submitted"
   | "verified"
   | "payment_failed"
+  | "training"
   | "completed";
 
 export type PaymentStatusKey = "none" | "pending" | "utr_submitted" | "verified" | "failed";
@@ -38,7 +39,7 @@ export const ENQUIRY_STATUS_META: Record<EnquiryStatusKey, StatusPresentation> =
   },
   verified: {
     label: "Payment Verified",
-    description: "Payment confirmed. Confirm your certificate email address below.",
+    description: "Payment confirmed. You will move into Training before Certification — verify your email below.",
     tone: "success",
   },
   payment_failed: {
@@ -46,8 +47,13 @@ export const ENQUIRY_STATUS_META: Record<EnquiryStatusKey, StatusPresentation> =
     description: "Your last UTR could not be verified. Check the reason and resubmit.",
     tone: "danger",
   },
+  training: {
+    label: "Training in Progress",
+    description: "Training and mentoring sessions are underway. Verify your certificate email below.",
+    tone: "info",
+  },
   completed: {
-    label: "Certificate Issued",
+    label: "Certification Issued",
     description: "Your official Nexora credential has been issued.",
     tone: "success",
   },

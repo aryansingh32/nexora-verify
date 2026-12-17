@@ -75,22 +75,28 @@ const LIFECYCLE_STEPS = [
   { key: "submitted", label: "Submitted" },
   { key: "review", label: "Advisor Review" },
   { key: "payment", label: "Payment & UTR" },
-  { key: "completed", label: "Certificate" },
+  { key: "training", label: "Training" },
+  { key: "completed", label: "Certification" },
 ] as const;
 
 function resolveStepIndex(enquiry: ClientEnquiryRecord): number {
-  if (enquiry.certificate || enquiry.status === "completed") return 3;
+  if (enquiry.certificate || enquiry.status === "completed") return 4;
+  if (
+    enquiry.status === "training" ||
+    enquiry.status === "verified" ||
+    enquiry.payment_status === "verified"
+  ) {
+    return 3;
+  }
   if (
     enquiry.payment_status === "pending" ||
     enquiry.payment_status === "utr_submitted" ||
     enquiry.payment_status === "failed" ||
-    enquiry.payment_status === "verified" ||
     enquiry.status === "payment_pending" ||
     enquiry.status === "payment_submitted" ||
-    enquiry.status === "payment_failed" ||
-    enquiry.status === "verified"
+    enquiry.status === "payment_failed"
   ) {
-    return enquiry.payment_status === "verified" ? 3 : 2;
+    return 2;
   }
   if (enquiry.status === "in_review" || enquiry.messages.length > 0) return 1;
   return 0;
@@ -529,15 +535,18 @@ function ActiveEnquiryDetail({
           </span>
         </div>
 
-        {/* 4-step milestone rail */}
-        <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {/* 5-step milestone rail: Submitted -> Review -> Payment -> Training -> Certification */}
+        <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {LIFECYCLE_STEPS.map((step, index) => {
             const reached = index <= activeStep;
             const current = index === activeStep;
+            const isLast = index === LIFECYCLE_STEPS.length - 1;
             return (
               <li
                 key={step.key}
                 className={`rounded-xl border px-3.5 py-3 transition-colors ${
+                  isLast ? "col-span-2 sm:col-span-1" : ""
+                } ${
                   current
                     ? "border-primary bg-primary/5"
                     : reached
