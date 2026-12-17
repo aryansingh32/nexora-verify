@@ -56,7 +56,7 @@ import {
 } from "lucide-react";
 import { Pagination } from "@/components/admin/Pagination";
 
-export const Route = createFileRoute("/admin/certificates/")({
+export const Route = createFileRoute("/sarang/certificates/")({
   component: CertificatesPage,
 });
 
@@ -159,7 +159,7 @@ function CertificatesPage() {
           </p>
         </div>
         <Button asChild>
-          <Link to="/admin/certificates/new">
+          <Link to="/sarang/certificates/new">
             <Plus className="h-4 w-4 mr-2" />
             New Certificate
           </Link>
@@ -257,7 +257,7 @@ function CertificatesPage() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem asChild>
-                            <Link to="/admin/certificates/$id" params={{ id: cert.id }}>
+                            <Link to="/sarang/certificates/$id" params={{ id: cert.id }}>
                               <Eye className="mr-2 h-4 w-4" />
                               View Details
                             </Link>

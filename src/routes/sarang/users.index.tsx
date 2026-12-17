@@ -45,7 +45,7 @@ import { MoreHorizontal, Eye, Pencil, Trash2, Power, User } from "lucide-react";
 import { Pagination } from "@/components/admin/Pagination";
 import { HolderInput } from "@/lib/admin.schemas";
 
-export const Route = createFileRoute("/admin/users/")({
+export const Route = createFileRoute("/sarang/users/")({
   component: UsersPage,
 });
 
@@ -278,7 +278,7 @@ function UsersPage() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem asChild>
-                            <Link to="/admin/users/$id" params={{ id: user.id }}>
+                            <Link to="/sarang/users/$id" params={{ id: user.id }}>
                               <Eye className="mr-2 h-4 w-4" />
                               View Details
                             </Link>

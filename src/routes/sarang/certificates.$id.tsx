@@ -49,7 +49,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 
-export const Route = createFileRoute("/admin/certificates/$id")({
+export const Route = createFileRoute("/sarang/certificates/$id")({
   component: CertificateDetailPage,
 });
 
@@ -124,7 +124,7 @@ function CertificateDetailPage() {
       <div className="p-6 max-w-5xl mx-auto text-center">
         <h2 className="text-xl font-semibold mb-4">Certificate not found</h2>
         <Button asChild>
-          <Link to="/admin/certificates">Back</Link>
+          <Link to="/sarang/certificates">Back</Link>
         </Button>
       </div>
     );
@@ -137,7 +137,7 @@ function CertificateDetailPage() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <Button variant="ghost" size="sm" asChild className="-ml-3 mb-2 text-slate-500">
-            <Link to="/admin/certificates">
+            <Link to="/sarang/certificates">
               <ChevronLeft className="h-4 w-4 mr-1" />
               Back to Certificates
             </Link>

@@ -27,7 +27,7 @@ import {
 import { Pagination } from "@/components/admin/Pagination";
 import { Copy, Download, RefreshCw, Eye } from "lucide-react";
 
-export const Route = createFileRoute("/admin/qr")({
+export const Route = createFileRoute("/sarang/qr")({
   component: QrManagementPage,
 });
 
@@ -175,7 +175,7 @@ function QrManagementPage() {
                           <RefreshCw className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" size="sm" asChild>
-                          <Link to="/admin/certificates/$id" params={{ id: cert.id }}>
+                          <Link to="/sarang/certificates/$id" params={{ id: cert.id }}>
                             <Eye className="h-4 w-4" />
                           </Link>
                         </Button>

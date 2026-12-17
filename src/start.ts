@@ -13,7 +13,8 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
       throw error;
     }
     console.error(error);
-    return new Response(renderErrorPage(), {
+    const errorMsg = error instanceof Error ? error.stack || error.message : String(error);
+    return new Response(`<h1>SSR Error (errorMiddleware)</h1><pre>${errorMsg}</pre>`, {
       status: 500,
       headers: { "content-type": "text/html; charset=utf-8" },
     });

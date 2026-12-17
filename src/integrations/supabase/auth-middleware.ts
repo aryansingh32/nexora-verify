@@ -32,16 +32,21 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
-    
-    const SUPABASE_URL = process.env['SUPABASE_URL'];
-    const SUPABASE_PUBLISHABLE_KEY = process.env['SUPABASE_PUBLISHABLE_KEY'];
+    function getEnvVar(name: string): string | undefined {
+      if (typeof process !== 'undefined' && process.env[name]) return process.env[name];
+      const cfEnv = (globalThis as unknown as { __env__?: Record<string, string> }).__env__;
+      return cfEnv?.[name];
+    }
+
+    const SUPABASE_URL = getEnvVar('SUPABASE_URL');
+    const SUPABASE_PUBLISHABLE_KEY = getEnvVar('SUPABASE_PUBLISHABLE_KEY');
 
     if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
       const missing = [
         ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
         ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
       ];
-      const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
+      const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Set them as Cloudflare Pages secrets.`;
       console.error(`[Supabase] ${message}`);
       throw new Error(message);
     }

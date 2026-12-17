@@ -11,21 +11,21 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
-import { Route as AdminRouteImport } from './routes/admin'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as SarangRouteImport } from './routes/sarang'
 import { Route as ServicesRouteImport } from './routes/services'
-import { Route as AdminIndexRouteImport } from './routes/admin/index'
-import { Route as AdminDashboardRouteImport } from './routes/admin/dashboard'
-import { Route as AdminLoginRouteImport } from './routes/admin/login'
-import { Route as AdminQrRouteImport } from './routes/admin/qr'
-import { Route as AdminSetupRouteImport } from './routes/admin/setup'
-import { Route as AdminVerificationLogsRouteImport } from './routes/admin/verification-logs'
+import { Route as SarangIndexRouteImport } from './routes/sarang/index'
+import { Route as SarangDashboardRouteImport } from './routes/sarang/dashboard'
+import { Route as SarangLoginRouteImport } from './routes/sarang/login'
+import { Route as SarangQrRouteImport } from './routes/sarang/qr'
+import { Route as SarangSetupRouteImport } from './routes/sarang/setup'
+import { Route as SarangVerificationLogsRouteImport } from './routes/sarang/verification-logs'
 import { Route as VerifyTokenRouteImport } from './routes/verify.$token'
-import { Route as AdminCertificatesIndexRouteImport } from './routes/admin/certificates.index'
-import { Route as AdminCertificatesIdRouteImport } from './routes/admin/certificates.$id'
-import { Route as AdminCertificatesNewRouteImport } from './routes/admin/certificates.new'
-import { Route as AdminUsersIndexRouteImport } from './routes/admin/users.index'
-import { Route as AdminUsersIdRouteImport } from './routes/admin/users.$id'
+import { Route as SarangCertificatesIndexRouteImport } from './routes/sarang/certificates.index'
+import { Route as SarangCertificatesIdRouteImport } from './routes/sarang/certificates.$id'
+import { Route as SarangCertificatesNewRouteImport } from './routes/sarang/certificates.new'
+import { Route as SarangUsersIndexRouteImport } from './routes/sarang/users.index'
+import { Route as SarangUsersIdRouteImport } from './routes/sarang/users.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -37,14 +37,14 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SarangRoute = SarangRouteImport.update({
+  id: '/sarang',
+  path: '/sarang',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ServicesRoute = ServicesRouteImport.update({
@@ -52,188 +52,188 @@ const ServicesRoute = ServicesRouteImport.update({
   path: '/services',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
+const SarangIndexRoute = SarangIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
-const AdminDashboardRoute = AdminDashboardRouteImport.update({
+const SarangDashboardRoute = SarangDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
-const AdminLoginRoute = AdminLoginRouteImport.update({
+const SarangLoginRoute = SarangLoginRouteImport.update({
   id: '/login',
   path: '/login',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
-const AdminQrRoute = AdminQrRouteImport.update({
+const SarangQrRoute = SarangQrRouteImport.update({
   id: '/qr',
   path: '/qr',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
-const AdminSetupRoute = AdminSetupRouteImport.update({
+const SarangSetupRoute = SarangSetupRouteImport.update({
   id: '/setup',
   path: '/setup',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
-const AdminVerificationLogsRoute = AdminVerificationLogsRouteImport.update({
+const SarangVerificationLogsRoute = SarangVerificationLogsRouteImport.update({
   id: '/verification-logs',
   path: '/verification-logs',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
 const VerifyTokenRoute = VerifyTokenRouteImport.update({
   id: '/verify/$token',
   path: '/verify/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminCertificatesIndexRoute = AdminCertificatesIndexRouteImport.update({
+const SarangCertificatesIndexRoute = SarangCertificatesIndexRouteImport.update({
   id: '/certificates/',
   path: '/certificates/',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
-const AdminCertificatesIdRoute = AdminCertificatesIdRouteImport.update({
+const SarangCertificatesIdRoute = SarangCertificatesIdRouteImport.update({
   id: '/certificates/$id',
   path: '/certificates/$id',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
-const AdminCertificatesNewRoute = AdminCertificatesNewRouteImport.update({
+const SarangCertificatesNewRoute = SarangCertificatesNewRouteImport.update({
   id: '/certificates/new',
   path: '/certificates/new',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
-const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
+const SarangUsersIndexRoute = SarangUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
-const AdminUsersIdRoute = AdminUsersIdRouteImport.update({
+const SarangUsersIdRoute = SarangUsersIdRouteImport.update({
   id: '/users/$id',
   path: '/users/$id',
-  getParentRoute: () => AdminRoute,
+  getParentRoute: () => SarangRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRouteWithChildren
   '/contact': typeof ContactRoute
+  '/sarang': typeof SarangRouteWithChildren
   '/services': typeof ServicesRoute
-  '/admin/dashboard': typeof AdminDashboardRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/admin/qr': typeof AdminQrRoute
-  '/admin/setup': typeof AdminSetupRoute
-  '/admin/verification-logs': typeof AdminVerificationLogsRoute
+  '/sarang/dashboard': typeof SarangDashboardRoute
+  '/sarang/login': typeof SarangLoginRoute
+  '/sarang/qr': typeof SarangQrRoute
+  '/sarang/setup': typeof SarangSetupRoute
+  '/sarang/verification-logs': typeof SarangVerificationLogsRoute
   '/verify/$token': typeof VerifyTokenRoute
-  '/admin/': typeof AdminIndexRoute
-  '/admin/certificates/$id': typeof AdminCertificatesIdRoute
-  '/admin/certificates/new': typeof AdminCertificatesNewRoute
-  '/admin/users/$id': typeof AdminUsersIdRoute
-  '/admin/certificates/': typeof AdminCertificatesIndexRoute
-  '/admin/users/': typeof AdminUsersIndexRoute
+  '/sarang/': typeof SarangIndexRoute
+  '/sarang/certificates/$id': typeof SarangCertificatesIdRoute
+  '/sarang/certificates/new': typeof SarangCertificatesNewRoute
+  '/sarang/users/$id': typeof SarangUsersIdRoute
+  '/sarang/certificates/': typeof SarangCertificatesIndexRoute
+  '/sarang/users/': typeof SarangUsersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/services': typeof ServicesRoute
-  '/admin/dashboard': typeof AdminDashboardRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/admin/qr': typeof AdminQrRoute
-  '/admin/setup': typeof AdminSetupRoute
-  '/admin/verification-logs': typeof AdminVerificationLogsRoute
+  '/sarang/dashboard': typeof SarangDashboardRoute
+  '/sarang/login': typeof SarangLoginRoute
+  '/sarang/qr': typeof SarangQrRoute
+  '/sarang/setup': typeof SarangSetupRoute
+  '/sarang/verification-logs': typeof SarangVerificationLogsRoute
   '/verify/$token': typeof VerifyTokenRoute
-  '/admin': typeof AdminIndexRoute
-  '/admin/certificates/$id': typeof AdminCertificatesIdRoute
-  '/admin/certificates/new': typeof AdminCertificatesNewRoute
-  '/admin/users/$id': typeof AdminUsersIdRoute
-  '/admin/certificates': typeof AdminCertificatesIndexRoute
-  '/admin/users': typeof AdminUsersIndexRoute
+  '/sarang': typeof SarangIndexRoute
+  '/sarang/certificates/$id': typeof SarangCertificatesIdRoute
+  '/sarang/certificates/new': typeof SarangCertificatesNewRoute
+  '/sarang/users/$id': typeof SarangUsersIdRoute
+  '/sarang/certificates': typeof SarangCertificatesIndexRoute
+  '/sarang/users': typeof SarangUsersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRouteWithChildren
   '/contact': typeof ContactRoute
+  '/sarang': typeof SarangRouteWithChildren
   '/services': typeof ServicesRoute
-  '/admin/dashboard': typeof AdminDashboardRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/admin/qr': typeof AdminQrRoute
-  '/admin/setup': typeof AdminSetupRoute
-  '/admin/verification-logs': typeof AdminVerificationLogsRoute
+  '/sarang/dashboard': typeof SarangDashboardRoute
+  '/sarang/login': typeof SarangLoginRoute
+  '/sarang/qr': typeof SarangQrRoute
+  '/sarang/setup': typeof SarangSetupRoute
+  '/sarang/verification-logs': typeof SarangVerificationLogsRoute
   '/verify/$token': typeof VerifyTokenRoute
-  '/admin/': typeof AdminIndexRoute
-  '/admin/certificates/$id': typeof AdminCertificatesIdRoute
-  '/admin/certificates/new': typeof AdminCertificatesNewRoute
-  '/admin/users/$id': typeof AdminUsersIdRoute
-  '/admin/certificates/': typeof AdminCertificatesIndexRoute
-  '/admin/users/': typeof AdminUsersIndexRoute
+  '/sarang/': typeof SarangIndexRoute
+  '/sarang/certificates/$id': typeof SarangCertificatesIdRoute
+  '/sarang/certificates/new': typeof SarangCertificatesNewRoute
+  '/sarang/users/$id': typeof SarangUsersIdRoute
+  '/sarang/certificates/': typeof SarangCertificatesIndexRoute
+  '/sarang/users/': typeof SarangUsersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/about'
-    | '/admin'
     | '/contact'
+    | '/sarang'
     | '/services'
-    | '/admin/dashboard'
-    | '/admin/login'
-    | '/admin/qr'
-    | '/admin/setup'
-    | '/admin/verification-logs'
+    | '/sarang/dashboard'
+    | '/sarang/login'
+    | '/sarang/qr'
+    | '/sarang/setup'
+    | '/sarang/verification-logs'
     | '/verify/$token'
-    | '/admin/'
-    | '/admin/certificates/$id'
-    | '/admin/certificates/new'
-    | '/admin/users/$id'
-    | '/admin/certificates/'
-    | '/admin/users/'
+    | '/sarang/'
+    | '/sarang/certificates/$id'
+    | '/sarang/certificates/new'
+    | '/sarang/users/$id'
+    | '/sarang/certificates/'
+    | '/sarang/users/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
     | '/contact'
     | '/services'
-    | '/admin/dashboard'
-    | '/admin/login'
-    | '/admin/qr'
-    | '/admin/setup'
-    | '/admin/verification-logs'
+    | '/sarang/dashboard'
+    | '/sarang/login'
+    | '/sarang/qr'
+    | '/sarang/setup'
+    | '/sarang/verification-logs'
     | '/verify/$token'
-    | '/admin'
-    | '/admin/certificates/$id'
-    | '/admin/certificates/new'
-    | '/admin/users/$id'
-    | '/admin/certificates'
-    | '/admin/users'
+    | '/sarang'
+    | '/sarang/certificates/$id'
+    | '/sarang/certificates/new'
+    | '/sarang/users/$id'
+    | '/sarang/certificates'
+    | '/sarang/users'
   id:
     | '__root__'
     | '/'
     | '/about'
-    | '/admin'
     | '/contact'
+    | '/sarang'
     | '/services'
-    | '/admin/dashboard'
-    | '/admin/login'
-    | '/admin/qr'
-    | '/admin/setup'
-    | '/admin/verification-logs'
+    | '/sarang/dashboard'
+    | '/sarang/login'
+    | '/sarang/qr'
+    | '/sarang/setup'
+    | '/sarang/verification-logs'
     | '/verify/$token'
-    | '/admin/'
-    | '/admin/certificates/$id'
-    | '/admin/certificates/new'
-    | '/admin/users/$id'
-    | '/admin/certificates/'
-    | '/admin/users/'
+    | '/sarang/'
+    | '/sarang/certificates/$id'
+    | '/sarang/certificates/new'
+    | '/sarang/users/$id'
+    | '/sarang/certificates/'
+    | '/sarang/users/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
-  AdminRoute: typeof AdminRouteWithChildren
   ContactRoute: typeof ContactRoute
+  SarangRoute: typeof SarangRouteWithChildren
   ServicesRoute: typeof ServicesRoute
   VerifyTokenRoute: typeof VerifyTokenRoute
 }
@@ -254,18 +254,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/contact': {
       id: '/contact'
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sarang': {
+      id: '/sarang'
+      path: '/sarang'
+      fullPath: '/sarang'
+      preLoaderRoute: typeof SarangRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/services': {
@@ -275,47 +275,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServicesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/': {
-      id: '/admin/'
+    '/sarang/': {
+      id: '/sarang/'
       path: '/'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/'
+      preLoaderRoute: typeof SarangIndexRouteImport
+      parentRoute: typeof SarangRoute
     }
-    '/admin/dashboard': {
-      id: '/admin/dashboard'
+    '/sarang/dashboard': {
+      id: '/sarang/dashboard'
       path: '/dashboard'
-      fullPath: '/admin/dashboard'
-      preLoaderRoute: typeof AdminDashboardRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/dashboard'
+      preLoaderRoute: typeof SarangDashboardRouteImport
+      parentRoute: typeof SarangRoute
     }
-    '/admin/login': {
-      id: '/admin/login'
+    '/sarang/login': {
+      id: '/sarang/login'
       path: '/login'
-      fullPath: '/admin/login'
-      preLoaderRoute: typeof AdminLoginRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/login'
+      preLoaderRoute: typeof SarangLoginRouteImport
+      parentRoute: typeof SarangRoute
     }
-    '/admin/qr': {
-      id: '/admin/qr'
+    '/sarang/qr': {
+      id: '/sarang/qr'
       path: '/qr'
-      fullPath: '/admin/qr'
-      preLoaderRoute: typeof AdminQrRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/qr'
+      preLoaderRoute: typeof SarangQrRouteImport
+      parentRoute: typeof SarangRoute
     }
-    '/admin/setup': {
-      id: '/admin/setup'
+    '/sarang/setup': {
+      id: '/sarang/setup'
       path: '/setup'
-      fullPath: '/admin/setup'
-      preLoaderRoute: typeof AdminSetupRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/setup'
+      preLoaderRoute: typeof SarangSetupRouteImport
+      parentRoute: typeof SarangRoute
     }
-    '/admin/verification-logs': {
-      id: '/admin/verification-logs'
+    '/sarang/verification-logs': {
+      id: '/sarang/verification-logs'
       path: '/verification-logs'
-      fullPath: '/admin/verification-logs'
-      preLoaderRoute: typeof AdminVerificationLogsRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/verification-logs'
+      preLoaderRoute: typeof SarangVerificationLogsRouteImport
+      parentRoute: typeof SarangRoute
     }
     '/verify/$token': {
       id: '/verify/$token'
@@ -324,79 +324,80 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VerifyTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/certificates/': {
-      id: '/admin/certificates/'
+    '/sarang/certificates/': {
+      id: '/sarang/certificates/'
       path: '/certificates'
-      fullPath: '/admin/certificates/'
-      preLoaderRoute: typeof AdminCertificatesIndexRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/certificates/'
+      preLoaderRoute: typeof SarangCertificatesIndexRouteImport
+      parentRoute: typeof SarangRoute
     }
-    '/admin/certificates/$id': {
-      id: '/admin/certificates/$id'
+    '/sarang/certificates/$id': {
+      id: '/sarang/certificates/$id'
       path: '/certificates/$id'
-      fullPath: '/admin/certificates/$id'
-      preLoaderRoute: typeof AdminCertificatesIdRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/certificates/$id'
+      preLoaderRoute: typeof SarangCertificatesIdRouteImport
+      parentRoute: typeof SarangRoute
     }
-    '/admin/certificates/new': {
-      id: '/admin/certificates/new'
+    '/sarang/certificates/new': {
+      id: '/sarang/certificates/new'
       path: '/certificates/new'
-      fullPath: '/admin/certificates/new'
-      preLoaderRoute: typeof AdminCertificatesNewRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/certificates/new'
+      preLoaderRoute: typeof SarangCertificatesNewRouteImport
+      parentRoute: typeof SarangRoute
     }
-    '/admin/users/': {
-      id: '/admin/users/'
+    '/sarang/users/': {
+      id: '/sarang/users/'
       path: '/users'
-      fullPath: '/admin/users/'
-      preLoaderRoute: typeof AdminUsersIndexRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/users/'
+      preLoaderRoute: typeof SarangUsersIndexRouteImport
+      parentRoute: typeof SarangRoute
     }
-    '/admin/users/$id': {
-      id: '/admin/users/$id'
+    '/sarang/users/$id': {
+      id: '/sarang/users/$id'
       path: '/users/$id'
-      fullPath: '/admin/users/$id'
-      preLoaderRoute: typeof AdminUsersIdRouteImport
-      parentRoute: typeof AdminRoute
+      fullPath: '/sarang/users/$id'
+      preLoaderRoute: typeof SarangUsersIdRouteImport
+      parentRoute: typeof SarangRoute
     }
   }
 }
 
-interface AdminRouteChildren {
-  AdminDashboardRoute: typeof AdminDashboardRoute
-  AdminLoginRoute: typeof AdminLoginRoute
-  AdminQrRoute: typeof AdminQrRoute
-  AdminSetupRoute: typeof AdminSetupRoute
-  AdminVerificationLogsRoute: typeof AdminVerificationLogsRoute
-  AdminIndexRoute: typeof AdminIndexRoute
-  AdminCertificatesIdRoute: typeof AdminCertificatesIdRoute
-  AdminCertificatesNewRoute: typeof AdminCertificatesNewRoute
-  AdminUsersIdRoute: typeof AdminUsersIdRoute
-  AdminCertificatesIndexRoute: typeof AdminCertificatesIndexRoute
-  AdminUsersIndexRoute: typeof AdminUsersIndexRoute
+interface SarangRouteChildren {
+  SarangDashboardRoute: typeof SarangDashboardRoute
+  SarangLoginRoute: typeof SarangLoginRoute
+  SarangQrRoute: typeof SarangQrRoute
+  SarangSetupRoute: typeof SarangSetupRoute
+  SarangVerificationLogsRoute: typeof SarangVerificationLogsRoute
+  SarangIndexRoute: typeof SarangIndexRoute
+  SarangCertificatesIdRoute: typeof SarangCertificatesIdRoute
+  SarangCertificatesNewRoute: typeof SarangCertificatesNewRoute
+  SarangUsersIdRoute: typeof SarangUsersIdRoute
+  SarangCertificatesIndexRoute: typeof SarangCertificatesIndexRoute
+  SarangUsersIndexRoute: typeof SarangUsersIndexRoute
 }
 
-const AdminRouteChildren: AdminRouteChildren = {
-  AdminDashboardRoute: AdminDashboardRoute,
-  AdminLoginRoute: AdminLoginRoute,
-  AdminQrRoute: AdminQrRoute,
-  AdminSetupRoute: AdminSetupRoute,
-  AdminVerificationLogsRoute: AdminVerificationLogsRoute,
-  AdminIndexRoute: AdminIndexRoute,
-  AdminCertificatesIdRoute: AdminCertificatesIdRoute,
-  AdminCertificatesNewRoute: AdminCertificatesNewRoute,
-  AdminUsersIdRoute: AdminUsersIdRoute,
-  AdminCertificatesIndexRoute: AdminCertificatesIndexRoute,
-  AdminUsersIndexRoute: AdminUsersIndexRoute,
+const SarangRouteChildren: SarangRouteChildren = {
+  SarangDashboardRoute: SarangDashboardRoute,
+  SarangLoginRoute: SarangLoginRoute,
+  SarangQrRoute: SarangQrRoute,
+  SarangSetupRoute: SarangSetupRoute,
+  SarangVerificationLogsRoute: SarangVerificationLogsRoute,
+  SarangIndexRoute: SarangIndexRoute,
+  SarangCertificatesIdRoute: SarangCertificatesIdRoute,
+  SarangCertificatesNewRoute: SarangCertificatesNewRoute,
+  SarangUsersIdRoute: SarangUsersIdRoute,
+  SarangCertificatesIndexRoute: SarangCertificatesIndexRoute,
+  SarangUsersIndexRoute: SarangUsersIndexRoute,
 }
 
-const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+const SarangRouteWithChildren =
+  SarangRoute._addFileChildren(SarangRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
-  AdminRoute: AdminRouteWithChildren,
   ContactRoute: ContactRoute,
+  SarangRoute: SarangRouteWithChildren,
   ServicesRoute: ServicesRoute,
   VerifyTokenRoute: VerifyTokenRoute,
 }

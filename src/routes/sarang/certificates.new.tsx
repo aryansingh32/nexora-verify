@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/popover";
 import { format } from "date-fns";
 
-export const Route = createFileRoute("/admin/certificates/new")({
+export const Route = createFileRoute("/sarang/certificates/new")({
   component: NewCertificatePage,
 });
 
@@ -67,7 +67,7 @@ function NewCertificatePage() {
     mutationFn: (vars: CertificateInput) => upsertCertificate({ data: vars }),
     onSuccess: (data) => {
       toast.success("Certificate created successfully");
-      navigate({ to: `/admin/certificates/${data.id}` });
+      navigate({ to: `/sarang/certificates/${data.id}` });
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -94,7 +94,7 @@ function NewCertificatePage() {
           asChild
           className="-ml-3 mb-2 text-slate-500"
         >
-          <Link to="/admin/certificates">
+          <Link to="/sarang/certificates">
             <ChevronLeft className="h-4 w-4 mr-1" />
             Back to Certificates
           </Link>
@@ -282,7 +282,7 @@ function NewCertificatePage() {
 
             <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
               <Button type="button" variant="outline" asChild>
-                <Link to="/admin/certificates">Cancel</Link>
+                <Link to="/sarang/certificates">Cancel</Link>
               </Button>
               <Button type="submit" disabled={upsertMut.isPending}>
                 {upsertMut.isPending ? "Issuing..." : "Issue Certificate"}

@@ -29,16 +29,34 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
   };
 }
 
+/**
+ * Reads an env var from multiple sources in priority order:
+ * 1. process.env (populated by nodejs_compat_populate_process_env on CF Pages)
+ * 2. globalThis.__env__ (the raw Cloudflare bindings/secrets object set by Nitro)
+ */
+function getEnvVar(name: string): string | undefined {
+  // process.env is populated on CF Pages when nodejs_compat_populate_process_env is set
+  if (typeof process !== 'undefined' && process.env[name]) {
+    return process.env[name];
+  }
+  // Fallback: Nitro's cloudflare-module preset sets globalThis.__env__ = env (the CF bindings)
+  const cfEnv = (globalThis as unknown as { __env__?: Record<string, string> }).__env__;
+  if (cfEnv && cfEnv[name]) {
+    return cfEnv[name];
+  }
+  return undefined;
+}
+
 function createSupabaseAdminClient() {
-  const SUPABASE_URL = process.env.SUPABASE_URL;
-  const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const SUPABASE_URL = getEnvVar('SUPABASE_URL');
+  const SUPABASE_SERVICE_ROLE_KEY = getEnvVar('SUPABASE_SERVICE_ROLE_KEY');
 
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
     const missing = [
       ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
       ...(!SUPABASE_SERVICE_ROLE_KEY ? ['SUPABASE_SERVICE_ROLE_KEY'] : []),
     ];
-    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
+    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Set them as Cloudflare Pages secrets.`;
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
   }

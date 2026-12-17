@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { Loader2, CheckCircle2, ShieldAlert } from 'lucide-react';
 
-export const Route = createFileRoute('/admin/setup')({
+export const Route = createFileRoute('/sarang/setup')({
   component: AdminSetup,
 });
 
@@ -66,7 +66,7 @@ function AdminSetup() {
               </div>
             </div>
 
-            <Link to="/admin/login" className="block w-full">
+            <Link to="/sarang/login" className="block w-full">
               <Button className="w-full">
                 Proceed to Login
               </Button>

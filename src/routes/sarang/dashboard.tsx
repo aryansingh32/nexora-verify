@@ -12,7 +12,7 @@ import { StatusBadge } from '@/components/admin/StatusBadge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { format } from 'date-fns';
 
-export const Route = createFileRoute('/admin/dashboard')({
+export const Route = createFileRoute('/sarang/dashboard')({
   component: Dashboard,
 });
 

@@ -17,7 +17,7 @@ import { ChevronLeft, Building2, Phone, Mail, Calendar, Eye } from "lucide-react
 import { Card, CardContent } from "@/components/ui/card";
 import { format } from "date-fns";
 
-export const Route = createFileRoute("/admin/users/$id")({
+export const Route = createFileRoute("/sarang/users/$id")({
   component: UserDetailPage,
 });
 
@@ -44,7 +44,7 @@ function UserDetailPage() {
       <div className="p-6 max-w-5xl mx-auto text-center">
         <h2 className="text-xl font-semibold mb-4">User not found</h2>
         <Button asChild>
-          <Link to="/admin/users">Back to Users</Link>
+          <Link to="/sarang/users">Back to Users</Link>
         </Button>
       </div>
     );
@@ -62,7 +62,7 @@ function UserDetailPage() {
     <div className="p-6 space-y-6 max-w-5xl mx-auto">
       <div>
         <Button variant="ghost" size="sm" asChild className="-ml-3 mb-2 text-slate-500">
-          <Link to="/admin/users">
+          <Link to="/sarang/users">
             <ChevronLeft className="h-4 w-4 mr-1" />
             Back to Users
           </Link>
@@ -180,7 +180,7 @@ function UserDetailPage() {
                     </TableCell>
                     <TableCell>
                       <Button variant="ghost" size="sm" asChild>
-                        <Link to="/admin/certificates/$id" params={{ id: cert.id }}>
+                        <Link to="/sarang/certificates/$id" params={{ id: cert.id }}>
                           <Eye className="h-4 w-4 mr-2" />
                           View
                         </Link>

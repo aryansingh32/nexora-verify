@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { LayoutDashboard, Users, Award, QrCode, ClipboardList, LogOut, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-export const Route = createFileRoute('/admin')({
+export const Route = createFileRoute('/sarang')({
   component: AdminLayout,
 });
 
@@ -21,9 +21,9 @@ function AdminLayout() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setLoading(false);
-      const isLoginOrSetup = pathname.includes('/admin/login') || pathname.includes('/admin/setup');
+      const isLoginOrSetup = pathname.includes('/sarang/login') || pathname.includes('/sarang/setup');
       if (!session && !isLoginOrSetup) {
-        navigate({ to: '/admin/login' });
+        navigate({ to: '/sarang/login' });
       }
     });
 
@@ -31,9 +31,9 @@ function AdminLayout() {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      const isLoginOrSetup = pathname.includes('/admin/login') || pathname.includes('/admin/setup');
+      const isLoginOrSetup = pathname.includes('/sarang/login') || pathname.includes('/sarang/setup');
       if (!session && !isLoginOrSetup) {
-        navigate({ to: '/admin/login' });
+        navigate({ to: '/sarang/login' });
       }
     });
 
@@ -42,10 +42,10 @@ function AdminLayout() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    navigate({ to: '/admin/login' });
+    navigate({ to: '/sarang/login' });
   };
 
-  const isAuthPage = pathname.includes('/admin/login') || pathname.includes('/admin/setup');
+  const isAuthPage = pathname.includes('/sarang/login') || pathname.includes('/sarang/setup');
 
   if (loading) {
     return (
@@ -60,11 +60,11 @@ function AdminLayout() {
   }
 
   const navItems = [
-    { to: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { to: '/admin/users', icon: Users, label: 'Users' },
-    { to: '/admin/certificates', icon: Award, label: 'Certificates' },
-    { to: '/admin/qr', icon: QrCode, label: 'QR Codes' },
-    { to: '/admin/verification-logs', icon: ClipboardList, label: 'Verification Logs' },
+    { to: '/sarang/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+    { to: '/sarang/users', icon: Users, label: 'Users' },
+    { to: '/sarang/certificates', icon: Award, label: 'Certificates' },
+    { to: '/sarang/qr', icon: QrCode, label: 'QR Codes' },
+    { to: '/sarang/verification-logs', icon: ClipboardList, label: 'Verification Logs' },
   ];
 
   return (

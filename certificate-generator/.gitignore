@@ -1,0 +1,47 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+venv/
+env/
+
+# Environment variables (contains API secrets!)
+.env
+
+# Generated certificates and outputs
+output/
+generated_certificates.csv
+
+# User settings (generated at runtime)
+settings.json
+
+# Uploaded CSVs
+uploads/
+
+# Ignore all CSV files
+*.csv
+
+# But keep sample/template CSV files
+sample_template.csv
+sample_100_names.csv
+
+# macOS
+.DS_Store
+
+
+# IDE
+.claude/
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+*.log

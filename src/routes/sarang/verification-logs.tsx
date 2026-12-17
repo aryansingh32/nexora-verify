@@ -24,7 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Pagination } from "@/components/admin/Pagination";
 import { Search } from "lucide-react";
 
-export const Route = createFileRoute("/admin/verification-logs")({
+export const Route = createFileRoute("/sarang/verification-logs")({
   component: VerificationLogsPage,
 });
 

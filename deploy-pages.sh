@@ -4,27 +4,15 @@ set -e
 echo "🔨 Building project..."
 npm run build
 
-echo "📦 Preparing Cloudflare Pages bundle..."
-
-# Cloudflare Pages requires _worker.js inside the deployed public directory.
-# Copy the nitro server entry as _worker.js and all its side chunks.
-
-cp .output/server/index.mjs .output/public/_worker.js
-
-# Copy all server-side chunks (imported by _worker.js at runtime)
-for dir in _chunks _libs _ssr; do
-  if [ -d ".output/server/$dir" ]; then
-    cp -r ".output/server/$dir" ".output/public/"
-  fi
-done
-
-# Copy any loose .mjs files from server root
-for f in .output/server/*.mjs; do
-  [ "$(basename "$f")" != "index.mjs" ] && cp "$f" ".output/public/$(basename "$f")" 2>/dev/null || true
-done
-
 echo "🚀 Deploying to Cloudflare Pages..."
-npx wrangler pages deploy .output/public \
+# NOTE: compatibility_date and compatibility_flags are configured in wrangler.toml.
+# wrangler pages deploy reads them automatically from wrangler.toml (pages_build_output_dir).
+# Do NOT pass --compatibility-flags on the CLI — wrangler pages deploy does not support it.
+#
+# Clear the stale config reference so wrangler does not panic.
+rm -f .wrangler/deploy/config.json
+rm -f .wrangler/deploy/config.json
+npx wrangler pages deploy dist \
   --project-name nexoradigitalsolutions \
   --branch main \
   --commit-dirty=true
