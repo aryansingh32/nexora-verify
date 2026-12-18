@@ -17,6 +17,8 @@ const CERTIFICATE_TYPES = [
   "Professional",
   "Participation",
   "Excellence",
+  "Training",
+  "Internship",
 ];
 
 export type CertificateFieldsValue = Omit<CertificateInput, "id" | "holderId" | "status">;
@@ -24,11 +26,9 @@ export type CertificateFieldsValue = Omit<CertificateInput, "id" | "holderId" | 
 export function CertificateFields<T extends CertificateFieldsValue>({
   value,
   onChange,
-  allowCustomType = false,
 }: {
   value: T;
   onChange: (value: T) => void;
-  allowCustomType?: boolean;
 }) {
   const id = useId();
 
@@ -49,39 +49,21 @@ export function CertificateFields<T extends CertificateFieldsValue>({
       </div>
       <div className="min-w-0 space-y-2">
         <Label htmlFor={field("certType").id}>Certificate type *</Label>
-        {allowCustomType ? (
-          <>
-            <Input
-              {...field("certType")}
-              list={`${id}-types`}
-              minLength={2}
-              maxLength={60}
-              required
-              className="h-11 sm:h-9"
-            />
-            <datalist id={`${id}-types`}>
-              {[...CERTIFICATE_TYPES, "Training", "Internship"].map((type) => (
-                <option key={type} value={type} />
-              ))}
-            </datalist>
-          </>
-        ) : (
-          <Select
-            value={value.certType}
-            onValueChange={(certType) => onChange({ ...value, certType })}
-          >
-            <SelectTrigger id={field("certType").id} className="h-11 sm:h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CERTIFICATE_TYPES.map((type) => (
-                <SelectItem key={type} value={type}>
-                  {type}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
+        <Select
+          value={value.certType}
+          onValueChange={(certType) => onChange({ ...value, certType })}
+        >
+          <SelectTrigger id={field("certType").id} className="h-11 sm:h-9">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {CERTIFICATE_TYPES.map((type) => (
+              <SelectItem key={type} value={type}>
+                {type}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="min-w-0 space-y-2">
         <Label htmlFor={field("program").id}>Program or course (optional)</Label>

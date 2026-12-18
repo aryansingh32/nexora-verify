@@ -75,10 +75,10 @@ export const issueEnquiryCertificateSchema = certificateSchema
   .omit({ holderId: true, status: true })
   .extend({
     id: z.string().uuid(),
+    holderId: certificateSchema.shape.holderId.optional(),
     issuedAt: certificateSchema.shape.issuedAt.optional(),
     photoPath: z.string().max(150).nullish(),
     expectedCertificateId: z.string().uuid().nullish(),
-    siteOrigin: z.string().trim().max(255).optional(),
   })
   .refine((data) => !data.expiresAt || data.expiresAt >= (data.issuedAt || new Date().toISOString().slice(0, 10)), {
     message: "Expiry date must be on or after the issue date.",
@@ -88,7 +88,6 @@ export const issueEnquiryCertificateSchema = certificateSchema
 export const attachEnquiryCertificateSchema = z.object({
   id: z.string().uuid(),
   certificateId: z.string().uuid(),
-  siteOrigin: z.string().trim().max(255).optional().or(z.literal("")),
 });
 
 export const searchManualCertificatesSchema = z.object({

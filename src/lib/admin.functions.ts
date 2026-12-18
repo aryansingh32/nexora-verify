@@ -545,7 +545,7 @@ export const verifyEnquiryPayment = createServerFn({ method: "POST" })
 async function linkEnquiryCertificate(
   supabase: Parameters<typeof import("./admin.server").assertAdmin>[0],
   enquiry: Pick<import("@/integrations/supabase/types").Tables<"contact_submissions">,
-    "id" | "certificate_id" | "certificate_photo_path" | "certificate_email">,
+    "id" | "certificate_id" | "certificate_photo_path">,
   certificateId: string,
   includesPhoto = false,
 ) {
@@ -556,113 +556,14 @@ async function linkEnquiryCertificate(
   link = enquiry.certificate_id
     ? link.eq("certificate_id", enquiry.certificate_id)
     : link.is("certificate_id", null);
-  if (enquiry.certificate_photo_path) {
-    link = link.eq("certificate_photo_path", enquiry.certificate_photo_path)
-      .eq("certificate_email_verified", true);
-    link = enquiry.certificate_email
-      ? link.eq("certificate_email", enquiry.certificate_email)
-      : link.is("certificate_email", null);
-  } else {
-    link = link.is("certificate_photo_path", null);
-  }
+  link = enquiry.certificate_photo_path
+    ? link.eq("certificate_photo_path", enquiry.certificate_photo_path)
+    : link.is("certificate_photo_path", null);
   if (includesPhoto) link = link.eq("payment_status", "verified");
 
   const { data, error } = await link.select("id").maybeSingle();
   if (error) throw new Error("Could not confirm issuance. Refresh the enquiry before trying again.");
   return Boolean(data);
-}
-
-async function dispatchEnquiryCertificateNotification(params: {
-  supabase: Parameters<typeof import("./admin.server").assertAdmin>[0];
-  userId: string;
-  enquiry: {
-    id: string;
-    name: string;
-    email: string;
-    service: string | null;
-    certificate_email?: string | null;
-  };
-  cert: {
-    id: string;
-    certificate_number: string;
-    title: string;
-    program: string | null;
-    issued_at: string;
-    verification_token: string;
-  };
-  actionLabel: string;
-  siteOrigin?: string | undefined;
-}) {
-  const { supabase, userId, enquiry, cert, actionLabel, siteOrigin } = params;
-  const deliveryEmail = (enquiry.certificate_email || enquiry.email).trim().toLowerCase();
-
-  const { getServerEnvVar, sendServerEmail } = await import("./mailer.server");
-  const origin = (
-    siteOrigin ||
-    getServerEnvVar("SITE_URL") ||
-    "https://nexoradigitalsolutions.me"
-  ).replace(/\/$/, "");
-  const verifyPath = `/verify/${cert.verification_token}`;
-  const verifyUrl = `${origin}${verifyPath}`;
-
-  const emailSubject = `Your ${COMPANY.shortName} Certificate (${cert.certificate_number})`;
-  const emailText = [
-    `Hello ${enquiry.name},`,
-    "",
-    `Your ${COMPANY.shortName} certificate has been issued.`,
-    "",
-    `Certificate Title: ${cert.title}`,
-    `Certificate Number: ${cert.certificate_number}`,
-    `Program / Service: ${cert.program || enquiry.service || "Advisory & Training"}`,
-    `Issued Date: ${cert.issued_at}`,
-    "",
-    `Verification link: ${verifyUrl}`,
-    "",
-    `You can also view this credential inside My Enquiries at ${origin}/my-enquiries.`,
-    "",
-    `Regards,`,
-    COMPANY.name,
-  ].join("\n");
-
-  const mailResult = await sendServerEmail({
-    to: deliveryEmail,
-    toName: enquiry.name,
-    replyTo: COMPANY.email,
-    replyToName: COMPANY.shortName,
-    subject: emailSubject,
-    text: emailText,
-  });
-
-  if (mailResult.sent) {
-    const { error } = await supabase.from("contact_submissions")
-      .update({ certificate_sent_at: new Date().toISOString() })
-      .eq("id", enquiry.id)
-      .eq("certificate_id", cert.id);
-    if (error) console.error("Could not record certificate email delivery", error.message);
-  }
-
-  await supabase.from("enquiry_messages").insert({
-    enquiry_id: enquiry.id,
-    sender_id: userId,
-    sender_role: "admin",
-    sender_name: "Nexora Registry",
-    body: `${actionLabel} certificate ${cert.certificate_number} (${cert.title}) for ${deliveryEmail}. Verification link: ${verifyUrl}${
-      mailResult.sent ? ` (Dispatched via ${mailResult.provider})` : ""
-    }`,
-  });
-
-  const mailtoUrl = `mailto:${encodeURIComponent(deliveryEmail)}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailText)}`;
-
-  return {
-    ok: true as const,
-    certificate: cert,
-    deliveryEmail,
-    emailSent: mailResult.sent,
-    emailProvider: mailResult.provider,
-    verifyPath,
-    verifyUrl,
-    mailtoUrl,
-  };
 }
 
 export const searchAdminCertificates = createServerFn({ method: "POST" })
@@ -748,21 +649,11 @@ export const attachEnquiryCertificate = createServerFn({ method: "POST" })
       throw new Error("Selected certificate is revoked. Reinstate it first or pick another certificate.");
     }
 
-    if (enquiry.certificate_photo_path && !enquiry.certificate_email_verified) {
-      throw new Error("Ask the client to confirm their certificate delivery email in My Enquiries before linking.");
-    }
     if (!await linkEnquiryCertificate(context.supabase, enquiry, cert.id)) {
       throw new Error("The enquiry changed. Review the latest details before linking the certificate.");
     }
 
-    return dispatchEnquiryCertificateNotification({
-      supabase: context.supabase,
-      userId: context.userId,
-      enquiry,
-      cert,
-      actionLabel: "Linked",
-      siteOrigin: data.siteOrigin,
-    });
+    return { certificate: cert };
   });
 
 export const issueEnquiryCertificate = createServerFn({ method: "POST" })
@@ -784,29 +675,26 @@ export const issueEnquiryCertificate = createServerFn({ method: "POST" })
     if (enquiry.certificate_id !== (data.expectedCertificateId ?? null)) {
       throw new Error("The linked certificate changed. Refresh the enquiry before issuing another certificate.");
     }
-    if (enquiry.certificate_photo_path && !enquiry.certificate_email_verified) {
-      throw new Error("Ask the client to confirm their certificate delivery email in My Enquiries before issuing.");
-    }
     if (data.photoPath && (enquiry.payment_status !== "verified" || enquiry.certificate_photo_path !== data.photoPath)) {
       throw new Error("The certificate photo changed or payment is no longer confirmed. Review the enquiry and try again.");
     }
 
-    const deliveryEmail = (enquiry.certificate_email || enquiry.email).trim().toLowerCase();
+    const enquiryEmail = enquiry.email.trim().toLowerCase();
+    const { data: holder, error: holderLookupError } = await (data.holderId
+      ? context.supabase.from("holders").select("id").eq("id", data.holderId).eq("status", "active")
+      : context.supabase.from("holders").select("id").ilike("email", enquiryEmail.replace(/[\\%_*]/g, "\\$&"))
+    ).maybeSingle();
 
-    // Reuse holder with matching email if present; otherwise create a holder record.
-    const { data: existingHolder } = await context.supabase
-      .from("holders")
-      .select("id")
-      .ilike("email", deliveryEmail)
-      .maybeSingle();
+    if (holderLookupError) throw new Error("Could not look up the certificate holder. Try again.");
+    if (data.holderId && !holder) throw new Error("Select an active certificate holder.");
 
-    let holderId = existingHolder?.id;
+    let holderId = holder?.id;
     if (!holderId) {
       const { data: createdHolder, error: holderErr } = await context.supabase
         .from("holders")
         .insert({
           name: enquiry.name,
-          email: deliveryEmail,
+          email: enquiryEmail,
           phone: enquiry.phone || null,
           organization: enquiry.company || null,
           holder_type: enquiry.service?.toLowerCase().includes("startup") ? "Trainee" : "Client",
@@ -832,33 +720,30 @@ export const issueEnquiryCertificate = createServerFn({ method: "POST" })
     }, data.photoPath ?? undefined);
     if (!certRecord) throw new Error("Could not issue the certificate. Try again.");
 
-    // Link before sending mail so a competing issue or photo replacement cannot send a stale certificate.
+    // Link only if the enquiry and photo still match the form.
     if (!await linkEnquiryCertificate(context.supabase, enquiry, certRecord.id, Boolean(data.photoPath))) {
       await context.supabase.from("certificates").delete().eq("id", certRecord.id);
       throw new Error("The enquiry changed. Review the latest details before issuing the certificate.");
     }
 
-    return dispatchEnquiryCertificateNotification({
-      supabase: context.supabase,
-      userId: context.userId,
-      enquiry,
-      cert: certRecord,
-      actionLabel: "Issued",
-      siteOrigin: data.siteOrigin,
-    });
+    return { certificate: certRecord };
   });
 
 export const markEnquiryCertificateSent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => idSchema.parse(data))
+  .inputValidator((data: unknown) => attachEnquiryCertificateSchema.parse(data))
   .handler(async ({ data, context }) => {
     const m = await import("./admin.server");
     await m.assertAdmin(context.supabase, context.userId);
-    const { error } = await context.supabase
+    const { data: updated, error } = await context.supabase
       .from("contact_submissions")
       .update({ certificate_sent_at: new Date().toISOString() })
-      .eq("id", data.id);
+      .eq("id", data.id)
+      .eq("certificate_id", data.certificateId)
+      .select("id")
+      .maybeSingle();
     if (error) throw new Error(error.message);
+    if (!updated) throw new Error("The linked certificate changed. Refresh the enquiry and try again.");
     return { ok: true as const };
   });
 
@@ -877,7 +762,7 @@ export const setEnquiryStage = createServerFn({ method: "POST" })
 
     const stageMessages: Record<string, string> = {
       training:
-        "Your enquiry has moved into the Training stage. Upon completion, your certificate will be issued to your verified email.",
+        "Your enquiry has moved into the Training stage. The team will issue your certificate after you complete training.",
       verified: "Payment status confirmed. Ready for the Training stage.",
       in_review: "An advisor is actively reviewing your enquiry.",
     };

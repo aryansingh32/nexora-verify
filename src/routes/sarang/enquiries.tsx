@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -18,7 +18,6 @@ import {
   RefreshCw,
   Search,
   Send,
-  ShieldAlert,
   ShieldCheck,
   Trash2,
   XCircle,
@@ -37,6 +36,10 @@ import {
   verifyEnquiryPayment,
 } from "@/lib/admin.functions";
 import { CertificateFields, type CertificateFieldsValue } from "@/components/admin/CertificateFields";
+import {
+  CertificateHolderSelect,
+  type CertificateHolderOption,
+} from "@/components/admin/CertificateHolderSelect";
 import { EnquiryPhotoPreview } from "@/components/EnquiryPhotoPreview";
 import { COMPANY } from "@/lib/company";
 import {
@@ -85,35 +88,6 @@ interface EnquiryCertificateInfo {
   issued_at: string;
 }
 
-function buildCertificateMailtoUrl(
-  enquiry: Pick<EnquiryRow, "name" | "email" | "service" | "certificate_email">,
-  cert: Pick<EnquiryCertificateInfo, "certificate_number" | "title" | "program" | "issued_at" | "verification_token">,
-): string {
-  const deliveryEmail = (enquiry.certificate_email || enquiry.email).trim().toLowerCase();
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : "https://nexoradigitalsolutions.me";
-  const verifyUrl = `${origin}/verify/${cert.verification_token}`;
-  const subject = `Your ${COMPANY.shortName} Certificate (${cert.certificate_number})`;
-  const body = [
-    `Hello ${enquiry.name},`,
-    "",
-    `Your ${COMPANY.shortName} certificate has been issued.`,
-    "",
-    `Certificate Title: ${cert.title}`,
-    `Certificate Number: ${cert.certificate_number}`,
-    `Program / Service: ${cert.program || enquiry.service || "Advisory & Training"}`,
-    `Issued Date: ${cert.issued_at}`,
-    "",
-    `Verification link: ${verifyUrl}`,
-    "",
-    `You can also view this credential inside My Enquiries at ${origin}/my-enquiries.`,
-    "",
-    "Regards,",
-    COMPANY.name,
-  ].join("\n");
-  return `mailto:${encodeURIComponent(deliveryEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
-
 interface EnquiryRow {
   id: string;
   name: string;
@@ -137,7 +111,6 @@ interface EnquiryRow {
   payment_verified_at?: string | null;
   payment_failure_reason?: string | null;
   certificate_email?: string | null;
-  certificate_email_verified?: boolean;
   certificate_id?: string | null;
   certificate_sent_at?: string | null;
   certificate_photo_path?: string | null;
@@ -615,12 +588,7 @@ function AdminEnquiryDialog({
     issuedAt: "",
   });
   const [includePhoto, setIncludePhoto] = useState(true);
-  const [issuedResult, setIssuedResult] = useState<{
-    verifyUrl: string;
-    mailtoUrl: string;
-    emailSent: boolean;
-    deliveryEmail: string;
-  } | null>(null);
+  const [holder, setHolder] = useState<CertificateHolderOption | null>(null);
 
   const { data: manualCertsData, isLoading: loadingManualCerts } = useQuery({
     queryKey: ["admin-manual-certificates", certSearch],
@@ -677,7 +645,7 @@ function AdminEnquiryDialog({
       description: "",
     });
     setIncludePhoto(true);
-    setIssuedResult(null);
+    setHolder(null);
   }, [enquiry?.id]);
 
   function selectFeePreset(nextMode: "course_default" | "global" | "custom") {
@@ -777,35 +745,36 @@ function AdminEnquiryDialog({
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const applyCertificate = (saved: EnquiryCertificateInfo) => {
+    queryClient.setQueryData<typeof detail>(["admin-enquiry-detail", enquiryId], (current) =>
+      current && {
+        ...current,
+        enquiry: {
+          ...current.enquiry,
+          certificate_id: saved.id,
+          certificate_sent_at: null,
+          status: "completed",
+        },
+        certificate: saved,
+      },
+    );
+    setChangingCertificate(false);
+    setSelectedExistingCertId("");
+    refreshDetail();
+  };
+
   const attachCertMut = useMutation({
     mutationFn: () =>
       attachEnquiryCertificate({
-        data: {
-          id: enquiry!.id,
-          certificateId: selectedExistingCertId,
-          siteOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
-        },
+        data: { id: enquiry!.id, certificateId: selectedExistingCertId },
       }),
-    onSuccess: (res) => {
-      setIssuedResult({
-        verifyUrl: res.verifyUrl,
-        mailtoUrl: res.mailtoUrl,
-        emailSent: res.emailSent,
-        deliveryEmail: res.deliveryEmail,
-      });
-      setChangingCertificate(false);
-      setSelectedExistingCertId("");
-      toast.success(
-        res.emailSent
-          ? `Certificate ${res.certificate.certificate_number} linked & emailed to ${res.deliveryEmail}`
-          : `Certificate ${res.certificate.certificate_number} linked & live in My Enquiries`,
-      );
-      refreshDetail();
+    onSuccess: ({ certificate: saved }) => {
+      applyCertificate(saved);
+      toast.success("Certificate linked to this enquiry");
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const needsDeliveryEmail = Boolean(enquiry?.certificate_photo_path && !enquiry.certificate_email_verified);
   const canIncludePhoto = enquiry?.payment_status === "verified" && Boolean(enquiry.certificate_photo_path);
 
   const certMut = useMutation({
@@ -814,34 +783,26 @@ function AdminEnquiryDialog({
         data: {
           id: enquiry!.id,
           ...certFields,
+          ...(holder ? { holderId: holder.id } : {}),
           photoPath: canIncludePhoto && includePhoto ? enquiry!.certificate_photo_path : null,
           expectedCertificateId: enquiry!.certificate_id ?? null,
-          siteOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
         },
       }),
-    onSuccess: (res) => {
-      setIssuedResult({
-        verifyUrl: res.verifyUrl,
-        mailtoUrl: res.mailtoUrl,
-        emailSent: res.emailSent,
-        deliveryEmail: res.deliveryEmail,
-      });
-      toast.success(
-        res.emailSent
-          ? `Certificate issued & emailed to ${res.deliveryEmail}`
-          : "Certificate issued — ready to open or dispatch via email",
-      );
-      refreshDetail();
+    onSuccess: ({ certificate: saved }) => {
+      applyCertificate(saved);
+      toast.success("Certificate issued");
     },
     onError: (err: Error) => toast.error(err.message),
   });
 
   const markSentMut = useMutation({
-    mutationFn: () => markEnquiryCertificateSent({ data: { id: enquiry!.id } }),
+    mutationFn: (certificateId: string) =>
+      markEnquiryCertificateSent({ data: { id: enquiry!.id, certificateId } }),
     onSuccess: () => {
       toast.success("Certificate marked as emailed");
       refreshDetail();
     },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const stageMut = useMutation({
@@ -1275,41 +1236,20 @@ function AdminEnquiryDialog({
                 </div>
               </TabsContent>
 
-              {/* Tab 3: Certificate Delivery Email & Issuance */}
+              {/* Tab 3: Certificate issuance */}
               <TabsContent value="certificate" className="min-w-0 space-y-4 pt-2">
-                <div
-                  className={`flex items-start gap-3 rounded-lg border px-4 py-3 text-sm ${
-                    enquiry.certificate_email_verified
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-950"
-                      : "border-amber-200 bg-amber-50 text-amber-950"
-                  }`}
-                >
-                  {enquiry.certificate_email_verified ? (
-                    <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-                  ) : (
-                    <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">
-                      Delivery email{" "}
-                      <code className="break-all font-mono">
-                        {enquiry.certificate_email || enquiry.email}
-                      </code>
-                    </p>
-                    <p className="mt-0.5 text-xs">
-                      {enquiry.certificate_email_verified
-                        ? "Confirmed by the client in My Enquiries."
-                        : needsDeliveryEmail
-                          ? "The client must confirm this address in My Enquiries before you issue or link a certificate."
-                          : "Using the enquiry email until the client confirms a delivery address."}
-                    </p>
+                <div className="flex items-start gap-3 rounded-lg border border-border px-4 py-3 text-sm">
+                  <Mail className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className="font-medium">Email for manual delivery</p>
+                    <p className="break-all text-muted-foreground">{enquiry.certificate_email || enquiry.email}</p>
                   </div>
                 </div>
 
                 {enquiry.status === "verified" && !certificate && (
                   <div className="flex flex-col gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-950 sm:flex-row sm:items-center sm:justify-between">
                     <span className="min-w-0">
-                      Payment verified — advance this client to the <strong>Training</strong> stage before issuing certification.
+                      Payment confirmed. You can move this enquiry to the Training stage.
                     </span>
                     <Button
                       type="button"
@@ -1337,91 +1277,57 @@ function AdminEnquiryDialog({
                   )}
                 </section>
 
-                {(certificate || issuedResult) && (
-                  <div className="min-w-0 space-y-3 rounded-lg border border-emerald-200 bg-white p-4">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-slate-900 break-words">
-                          {certificate?.title || certFields.title}
-                        </p>
-                        {certificate && (
-                          <p className="break-all font-mono text-xs text-slate-600">
-                            {certificate.certificate_number} · Issued {certificate.issued_at}
-                          </p>
-                        )}
-                        <p className="mt-1 break-words text-xs text-slate-600">
-                          {enquiry.certificate_sent_at || issuedResult?.emailSent ? (
-                            <>
-                              Sent to{" "}
-                              <span className="break-all font-mono">
-                                {issuedResult?.deliveryEmail ||
-                                  enquiry.certificate_email ||
-                                  enquiry.email}
-                              </span>
-                            </>
-                          ) : (
-                            "Certificate attached and live in My Enquiries. Email dispatch is optional below."
-                          )}
-                        </p>
-                      </div>
-                      <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
-                        {(certificate?.verification_token || issuedResult?.verifyUrl) && (
-                          <Button
-                            asChild
-                            size="sm"
-                            variant="outline"
-                            className="min-h-[44px] w-full shrink-0 sm:min-h-0 sm:w-auto"
-                          >
-                            <a
-                              href={
-                                certificate
-                                  ? `/verify/${certificate.verification_token}`
-                                  : issuedResult!.verifyUrl
-                              }
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              View <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-                            </a>
-                          </Button>
-                        )}
+                {certificate && (
+                  <section className="min-w-0 space-y-3 rounded-lg border border-emerald-200 bg-white p-4">
+                    <div className="min-w-0">
+                      <h3 className="break-words font-semibold text-slate-900">{certificate.title}</h3>
+                      <p className="break-words font-mono text-xs text-slate-600">
+                        {certificate.certificate_number} · Issued {certificate.issued_at}
+                      </p>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {enquiry.certificate_sent_at
+                          ? `Marked as emailed on ${format(new Date(enquiry.certificate_sent_at), "dd MMM yyyy")}.`
+                          : "Ready to share. Open the certificate to download the PDF."}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button asChild size="sm" className="min-h-[44px] w-full sm:min-h-0 sm:w-auto">
+                        <Link to="/sarang/certificates/$id" params={{ id: certificate.id }}>
+                          Open certificate
+                        </Link>
+                      </Button>
+                      <Button asChild variant="outline" size="sm" className="min-h-[44px] w-full sm:min-h-0 sm:w-auto">
+                        <a href={`/verify/${certificate.verification_token}`} target="_blank" rel="noreferrer">
+                          Verification page <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                        </a>
+                      </Button>
+                      {!enquiry.certificate_sent_at && (
                         <Button
                           type="button"
-                          size="sm"
                           variant="outline"
-                          onClick={() => setChangingCertificate((prev) => !prev)}
-                          className="min-h-[44px] w-full shrink-0 sm:min-h-0 sm:w-auto"
-                        >
-                          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-                          {changingCertificate ? "Keep Current" : "Change Certificate"}
-                        </Button>
-                      </div>
-                    </div>
-
-                    {(!issuedResult?.emailSent && (certificate || issuedResult)) && (
-                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
-                        <Button
-                          asChild
                           size="sm"
-                          className="h-auto min-h-[44px] w-full whitespace-normal py-2.5 text-center sm:min-h-0 sm:w-auto sm:whitespace-nowrap"
+                          disabled={markSentMut.isPending}
+                          onClick={() => markSentMut.mutate(certificate.id)}
+                          className="min-h-[44px] w-full sm:min-h-0 sm:w-auto"
                         >
-                          <a
-                            href={
-                              issuedResult?.mailtoUrl ||
-                              (certificate ? buildCertificateMailtoUrl(enquiry, certificate) : "#")
-                            }
-                            onClick={() => markSentMut.mutate()}
-                          >
-                            <Mail className="mr-1.5 h-3.5 w-3.5 shrink-0" />
-                            <span>Send Certificate via Mail App &amp; Mark Sent</span>
-                          </a>
+                          {markSentMut.isPending ? "Saving…" : "Mark as emailed"}
                         </Button>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setChangingCertificate((prev) => !prev)}
+                        className="min-h-[44px] w-full sm:min-h-0 sm:w-auto"
+                      >
+                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                        {changingCertificate ? "Keep current certificate" : "Change certificate"}
+                      </Button>
+                    </div>
+                  </section>
                 )}
 
-                {(!(certificate || issuedResult) || changingCertificate) && (
+                {(!certificate || changingCertificate) && (
                   <div className="min-w-0 space-y-4 rounded-lg border border-slate-200 bg-white p-4">
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <button
@@ -1454,14 +1360,10 @@ function AdminEnquiryDialog({
                       <div className="min-w-0 space-y-3">
                         <div>
                           <h3 className="text-sm font-semibold text-slate-900">
-                            Choose Manually Issued Certificate
+                            Choose an existing certificate
                           </h3>
-                          <p className="text-xs text-slate-500">
-                            Select any certificate already issued in Nexora Registry to link it to this enquiry and send it to{" "}
-                            <span className="break-all font-mono font-medium text-slate-700">
-                              {enquiry.certificate_email || enquiry.email}
-                            </span>
-                            .
+                          <p className="text-xs text-slate-600">
+                            Linking adds the certificate to the client’s enquiry.
                           </p>
                         </div>
 
@@ -1546,15 +1448,13 @@ function AdminEnquiryDialog({
 
                         <Button
                           type="button"
-                          disabled={!selectedExistingCertId || attachCertMut.isPending || needsDeliveryEmail}
+                          disabled={!selectedExistingCertId || attachCertMut.isPending || certMut.isPending}
                           onClick={() => attachCertMut.mutate()}
                           className="h-auto min-h-[44px] w-full whitespace-normal py-2.5 text-center sm:w-auto"
                         >
-                          <Send className="mr-1.5 h-4 w-4 shrink-0" />
+                          <Link2 className="mr-1.5 h-4 w-4 shrink-0" />
                           <span className="min-w-0">
-                            {attachCertMut.isPending
-                              ? "Linking & Sending Certificate..."
-                              : `Attach & Send Selected Certificate to ${enquiry.certificate_email || enquiry.email}`}
+                            {attachCertMut.isPending ? "Linking certificate…" : "Link selected certificate"}
                           </span>
                         </Button>
                       </div>
@@ -1568,9 +1468,6 @@ function AdminEnquiryDialog({
                       >
                         <div className="space-y-1">
                           <h3 className="text-base font-semibold text-slate-900">New certificate</h3>
-                          <p className="break-words text-sm text-slate-700">
-                            <span className="font-medium">Holder</span> {enquiry.name}
-                          </p>
                         </div>
 
                         <details className="rounded-md border border-border px-3 py-2 text-sm" open>
@@ -1580,7 +1477,12 @@ function AdminEnquiryDialog({
                           </p>
                         </details>
 
-                        <CertificateFields value={certFields} onChange={setCertFields} allowCustomType />
+                        <CertificateHolderSelect
+                          value={holder}
+                          onChange={setHolder}
+                          enquiryHolder={{ name: enquiry.name, email: enquiry.email }}
+                        />
+                        <CertificateFields value={certFields} onChange={setCertFields} />
 
                         {canIncludePhoto && (
                           <label className="flex min-h-11 cursor-pointer items-start gap-3 border-t border-border pt-3 text-sm">
@@ -1602,14 +1504,14 @@ function AdminEnquiryDialog({
 
                         <Button
                           type="submit"
-                          disabled={certMut.isPending || needsDeliveryEmail}
+                          disabled={certMut.isPending || attachCertMut.isPending}
                           className="h-auto min-h-[44px] w-full whitespace-normal py-2.5 text-center sm:w-auto"
                         >
                           <Award className="mr-1.5 h-4 w-4 shrink-0" />
                           <span className="min-w-0">
                             {certMut.isPending
                               ? "Issuing certificate…"
-                              : "Issue and email certificate"}
+                              : "Issue certificate"}
                           </span>
                         </Button>
                       </form>

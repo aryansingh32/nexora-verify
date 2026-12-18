@@ -154,7 +154,7 @@ export async function saveCertificate(supabase: Db, input: CertificateInput, pho
         verification_token: generateToken(),
         ...(photoPath ? { certificate_photo_path: photoPath } : {}),
       })
-      .select("id, certificate_number, title, program, issued_at, verification_token")
+      .select("id, certificate_number, title, program, issued_at, status, verification_token")
       .single();
     if (!error) return { id: data.id, certificate: data };
     if (!error.message.includes("duplicate key")) throw new Error(error.message);

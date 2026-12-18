@@ -884,7 +884,7 @@ function ActiveEnquiryDetail({
                 <p>Check your inbox, Spam, Archive, and Promotions for email updates.</p>
               </>
             ) : (
-              <p>Confirm your certificate delivery email below so we can send your certificate after training.</p>
+              <p>You can confirm your preferred delivery email below.</p>
             )}
           </div>
         )}
@@ -1025,7 +1025,7 @@ function ActiveEnquiryDetail({
                 <p className="mt-1 text-xs text-emerald-800">
                   {enquiry.certificate_sent_at
                     ? `Dispatched to ${enquiry.certificate_email || enquiry.email} on ${format(new Date(enquiry.certificate_sent_at), "dd MMM yyyy")}`
-                    : `Ready for ${enquiry.certificate_email || enquiry.email}`}
+                    : "Available in My Enquiries."}
                 </p>
               </div>
             </div>
