@@ -35,7 +35,8 @@ import {
   setEnquiryStage,
   verifyEnquiryPayment,
 } from "@/lib/admin.functions";
-import { CertificateFields, type CertificateFieldsValue } from "@/components/admin/CertificateFields";
+import { CertificateFields } from "@/components/admin/CertificateFields";
+import type { CertificateFieldsValue } from "@/lib/certificate-template";
 import {
   CertificateHolderSelect,
   type CertificateHolderOption,

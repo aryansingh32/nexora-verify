@@ -14,6 +14,27 @@ export type Database = {
   }
   public: {
     Tables: {
+      certificate_templates: {
+        Row: {
+          created_at: string
+          fields: Json
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          fields: Json
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          fields?: Json
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       certificates: {
         Row: {
           certificate_photo_path: string | null
