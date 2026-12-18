@@ -47,6 +47,8 @@ export type CertificatePdfData = {
   holderName: string;
   title: string;
   program?: string | null;
+  duration?: string | null;
+  photoUrl?: string | null;
   description?: string | null;
   issuedAt: string;
   expiresAt?: string | null;
@@ -61,6 +63,12 @@ const MUTED = "#6b7690";
 export async function downloadCertificatePdf(cert: CertificatePdfData) {
   const url = verificationUrl(cert.token);
   const qr = await qrDataUrl(url, 512);
+  let photo: Uint8Array | undefined;
+  if (cert.photoUrl) {
+    const response = await fetch(cert.photoUrl);
+    if (!response.ok) throw new Error("Could not load the certificate photo");
+    photo = new Uint8Array(await response.arrayBuffer());
+  }
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -102,7 +110,7 @@ export async function downloadCertificatePdf(cert: CertificatePdfData) {
   doc.setTextColor(INK);
   doc.setFont("times", "bold");
   doc.setFontSize(38);
-  doc.text(cert.holderName, W / 2, 205, { align: "center" });
+  doc.text(cert.holderName, W / 2, 205, { align: "center", maxWidth: W - 320 });
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
@@ -121,10 +129,23 @@ export async function downloadCertificatePdf(cert: CertificatePdfData) {
     doc.text(cert.program, W / 2, 288, { align: "center", maxWidth: W - 220 });
   }
 
+  if (cert.duration) {
+    doc.setTextColor(MUTED);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.text(cert.duration, W / 2, 316, { align: "center", maxWidth: W - 300 });
+  }
+
   if (cert.description) {
     doc.setTextColor(INK);
     doc.setFontSize(10);
-    doc.text(doc.splitTextToSize(cert.description, W - 300), W / 2, 316, { align: "center" });
+    doc.text(doc.splitTextToSize(cert.description, W - 300), W / 2, cert.duration ? 340 : 316, { align: "center" });
+  }
+
+  if (photo) {
+    const { width, height } = doc.getImageProperties(photo);
+    const scale = Math.min(96 / width, 116 / height);
+    doc.addImage(photo, 56 + (96 - width * scale) / 2, 146 + (116 - height * scale) / 2, width * scale, height * scale);
   }
 
   // QR block

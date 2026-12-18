@@ -36,6 +36,8 @@ import {
   setEnquiryStage,
   verifyEnquiryPayment,
 } from "@/lib/admin.functions";
+import { CertificateFields, type CertificateFieldsValue } from "@/components/admin/CertificateFields";
+import { EnquiryPhotoPreview } from "@/components/EnquiryPhotoPreview";
 import { COMPANY } from "@/lib/company";
 import {
   TONE_BADGE_CLASSES,
@@ -102,7 +104,7 @@ function buildCertificateMailtoUrl(
     `Program / Service: ${cert.program || enquiry.service || "Advisory & Training"}`,
     `Issued Date: ${cert.issued_at}`,
     "",
-    `Verify & Download Link: ${verifyUrl}`,
+    `Verification link: ${verifyUrl}`,
     "",
     `You can also view this credential inside My Enquiries at ${origin}/my-enquiries.`,
     "",
@@ -138,6 +140,7 @@ interface EnquiryRow {
   certificate_email_verified?: boolean;
   certificate_id?: string | null;
   certificate_sent_at?: string | null;
+  certificate_photo_path?: string | null;
   certificate?: EnquiryCertificateInfo | null;
   message_count?: number;
 }
@@ -606,10 +609,12 @@ function AdminEnquiryDialog({
   const [changingCertificate, setChangingCertificate] = useState(false);
   const [certSearch, setCertSearch] = useState("");
   const [selectedExistingCertId, setSelectedExistingCertId] = useState("");
-  const [certTitle, setCertTitle] = useState("");
-  const [certType, setCertType] = useState("Training");
-  const [certProgram, setCertProgram] = useState("");
-  const [certDescription, setCertDescription] = useState("");
+  const [certFields, setCertFields] = useState<CertificateFieldsValue>({
+    title: "",
+    certType: "Completion",
+    issuedAt: "",
+  });
+  const [includePhoto, setIncludePhoto] = useState(true);
   const [issuedResult, setIssuedResult] = useState<{
     verifyUrl: string;
     mailtoUrl: string;
@@ -661,10 +666,17 @@ function AdminEnquiryDialog({
     setChangingCertificate(false);
     setCertSearch("");
     setSelectedExistingCertId("");
-    setCertTitle(enquiry.service ? `${enquiry.service} Completion` : "Project & Advisory Certification");
-    setCertType(enquiry.service?.toLowerCase().includes("startup") ? "Training" : "Completion");
-    setCertProgram(enquiry.service || "");
-    setCertDescription("");
+    setCertFields({
+      title: enquiry.service ? `${enquiry.service} Completion` : "Project & Advisory Certification",
+      certType: enquiry.service?.toLowerCase().includes("startup") ? "Training" : "Completion",
+      program: enquiry.course_name || enquiry.service || "",
+      internshipPeriod: "",
+      organization: COMPANY.name,
+      issuedAt: format(new Date(), "yyyy-MM-dd"),
+      expiresAt: "",
+      description: "",
+    });
+    setIncludePhoto(true);
     setIssuedResult(null);
   }, [enquiry?.id]);
 
@@ -793,15 +805,17 @@ function AdminEnquiryDialog({
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const needsDeliveryEmail = Boolean(enquiry?.certificate_photo_path && !enquiry.certificate_email_verified);
+  const canIncludePhoto = enquiry?.payment_status === "verified" && Boolean(enquiry.certificate_photo_path);
+
   const certMut = useMutation({
     mutationFn: () =>
       issueEnquiryCertificate({
         data: {
           id: enquiry!.id,
-          title: certTitle.trim(),
-          certType: certType.trim() || "Completion",
-          program: certProgram.trim(),
-          description: certDescription.trim(),
+          ...certFields,
+          photoPath: canIncludePhoto && includePhoto ? enquiry!.certificate_photo_path : null,
+          expectedCertificateId: enquiry!.certificate_id ?? null,
           siteOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
         },
       }),
@@ -1277,15 +1291,17 @@ function AdminEnquiryDialog({
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">
-                      Certificate Delivery Email:{" "}
+                      Delivery email{" "}
                       <code className="break-all font-mono">
                         {enquiry.certificate_email || enquiry.email}
                       </code>
                     </p>
                     <p className="mt-0.5 text-xs">
                       {enquiry.certificate_email_verified
-                        ? "Double-verified by the client inside My Enquiries."
-                        : "Client has not yet completed double-entry verification — defaulting to their signup email."}
+                        ? "Confirmed by the client in My Enquiries."
+                        : needsDeliveryEmail
+                          ? "The client must confirm this address in My Enquiries before you issue or link a certificate."
+                          : "Using the enquiry email until the client confirms a delivery address."}
                     </p>
                   </div>
                 </div>
@@ -1308,12 +1324,25 @@ function AdminEnquiryDialog({
                   </div>
                 )}
 
+                <section className="space-y-2 rounded-lg border border-border bg-background px-4 py-3">
+                  <h3 className="text-sm font-semibold">Certificate photo</h3>
+                  {enquiry.certificate_photo_path ? (
+                    <EnquiryPhotoPreview enquiryId={enquiry.id} path={enquiry.certificate_photo_path} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {enquiry.payment_status === "verified"
+                        ? "The client can upload a photo in My Enquiries."
+                        : "The client can upload a photo after payment is confirmed."}
+                    </p>
+                  )}
+                </section>
+
                 {(certificate || issuedResult) && (
                   <div className="min-w-0 space-y-3 rounded-lg border border-emerald-200 bg-white p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-slate-900 break-words">
-                          {certificate?.title || certTitle}
+                          {certificate?.title || certFields.title}
                         </p>
                         {certificate && (
                           <p className="break-all font-mono text-xs text-slate-600">
@@ -1405,7 +1434,7 @@ function AdminEnquiryDialog({
                         }`}
                       >
                         <Link2 className="h-4 w-4 shrink-0 text-primary" />
-                        <span>Select Existing / Manual Certificate</span>
+                        <span>Link existing certificate</span>
                       </button>
                       <button
                         type="button"
@@ -1417,7 +1446,7 @@ function AdminEnquiryDialog({
                         }`}
                       >
                         <Award className="h-4 w-4 shrink-0 text-primary" />
-                        <span>Issue Brand-New Certificate</span>
+                        <span>Create new certificate</span>
                       </button>
                     </div>
 
@@ -1454,7 +1483,7 @@ function AdminEnquiryDialog({
                             </div>
                           ) : (manualCertsData?.certificates ?? []).length === 0 ? (
                             <p className="px-3 py-6 text-center text-xs text-slate-500">
-                              No existing certificates matched your search. You can switch to &ldquo;Issue Brand-New Certificate&rdquo; above.
+                              No existing certificates matched your search. You can switch to &ldquo;Create new certificate&rdquo; above.
                             </p>
                           ) : (
                             [...(manualCertsData?.certificates ?? [])]
@@ -1517,9 +1546,9 @@ function AdminEnquiryDialog({
 
                         <Button
                           type="button"
-                          disabled={!selectedExistingCertId || attachCertMut.isPending}
+                          disabled={!selectedExistingCertId || attachCertMut.isPending || needsDeliveryEmail}
                           onClick={() => attachCertMut.mutate()}
-                          className="h-auto min-h-[44px] w-full whitespace-normal break-all py-2.5 text-center sm:w-auto"
+                          className="h-auto min-h-[44px] w-full whitespace-normal py-2.5 text-center sm:w-auto"
                         >
                           <Send className="mr-1.5 h-4 w-4 shrink-0" />
                           <span className="min-w-0">
@@ -1537,65 +1566,50 @@ function AdminEnquiryDialog({
                         }}
                         className="min-w-0 space-y-3"
                       >
-                        <h3 className="text-sm font-semibold text-slate-900">
-                          Issue Official Verifiable Certificate
-                        </h3>
-
-                        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                          <div className="min-w-0 space-y-1 sm:col-span-2">
-                            <Label htmlFor="cert-title">Certificate Title</Label>
-                            <Input
-                              id="cert-title"
-                              required
-                              value={certTitle}
-                              onChange={(e) => setCertTitle(e.target.value)}
-                              placeholder="Startup & Entrepreneurial Training Completion"
-                              className="h-11 sm:h-9"
-                            />
-                          </div>
-                          <div className="min-w-0 space-y-1">
-                            <Label htmlFor="cert-type">Credential Type</Label>
-                            <Input
-                              id="cert-type"
-                              required
-                              value={certType}
-                              onChange={(e) => setCertType(e.target.value)}
-                              placeholder="Training / Internship / Completion"
-                              className="h-11 sm:h-9"
-                            />
-                          </div>
-                          <div className="min-w-0 space-y-1">
-                            <Label htmlFor="cert-program">Program / Service</Label>
-                            <Input
-                              id="cert-program"
-                              value={certProgram}
-                              onChange={(e) => setCertProgram(e.target.value)}
-                              placeholder="Startup & Entrepreneurial Support"
-                              className="h-11 sm:h-9"
-                            />
-                          </div>
-                          <div className="min-w-0 space-y-1 sm:col-span-2">
-                            <Label htmlFor="cert-desc">Notes / Achievements (optional)</Label>
-                            <Textarea
-                              id="cert-desc"
-                              rows={2}
-                              value={certDescription}
-                              onChange={(e) => setCertDescription(e.target.value)}
-                              placeholder="Completed entrepreneurship architecture & deployment workshop..."
-                            />
-                          </div>
+                        <div className="space-y-1">
+                          <h3 className="text-base font-semibold text-slate-900">New certificate</h3>
+                          <p className="break-words text-sm text-slate-700">
+                            <span className="font-medium">Holder</span> {enquiry.name}
+                          </p>
                         </div>
+
+                        <details className="rounded-md border border-border px-3 py-2 text-sm" open>
+                          <summary className="cursor-pointer font-medium">Client enquiry</summary>
+                          <p className="mt-2 max-h-36 overflow-auto whitespace-pre-wrap break-words text-slate-700">
+                            {enquiry.message}
+                          </p>
+                        </details>
+
+                        <CertificateFields value={certFields} onChange={setCertFields} allowCustomType />
+
+                        {canIncludePhoto && (
+                          <label className="flex min-h-11 cursor-pointer items-start gap-3 border-t border-border pt-3 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={includePhoto}
+                              onChange={(event) => setIncludePhoto(event.target.checked)}
+                              aria-describedby="certificate-photo-disclosure"
+                              className="mt-0.5 size-4 shrink-0 accent-primary"
+                            />
+                            <span>
+                              <span className="block font-medium">Include uploaded photo</span>
+                              <span id="certificate-photo-disclosure" className="mt-1 block text-muted-foreground">
+                                The photo appears on this certificate and its verification page.
+                              </span>
+                            </span>
+                          </label>
+                        )}
 
                         <Button
                           type="submit"
-                          disabled={certMut.isPending}
-                          className="h-auto min-h-[44px] w-full whitespace-normal break-all py-2.5 text-center sm:w-auto"
+                          disabled={certMut.isPending || needsDeliveryEmail}
+                          className="h-auto min-h-[44px] w-full whitespace-normal py-2.5 text-center sm:w-auto"
                         >
                           <Award className="mr-1.5 h-4 w-4 shrink-0" />
                           <span className="min-w-0">
                             {certMut.isPending
-                              ? "Issuing Certificate..."
-                              : `Issue & Mail Certificate to ${enquiry.certificate_email || enquiry.email}`}
+                              ? "Issuing certificate…"
+                              : "Issue and email certificate"}
                           </span>
                         </Button>
                       </form>

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  getAdminCertificatePhoto,
   getCertificate,
   revokeCertificate,
   reinstateCertificate,
@@ -189,20 +190,28 @@ function CertificateDetailPage() {
           )}
           <Button
             className="w-full sm:w-auto min-h-[44px] sm:min-h-0"
-            onClick={() => {
-              downloadCertificatePdf({
-                certificateNumber: cert.certificate_number,
-                holderName: cert.holders?.name ?? "Certificate Holder",
-                title: cert.title,
-                program: cert.program,
-                description: cert.description,
-                issuedAt: cert.issued_at,
-                expiresAt: cert.expires_at,
-                organization: cert.organization,
-                token: cert.verification_token,
-              })
-                .then(() => toast.success("PDF Downloaded"))
-                .catch(() => toast.error("PDF generation failed"));
+            onClick={async () => {
+              try {
+                const photoUrl = cert.certificate_photo_path
+                  ? await getAdminCertificatePhoto({ data: { id: cert.id } })
+                  : null;
+                await downloadCertificatePdf({
+                  certificateNumber: cert.certificate_number,
+                  holderName: cert.holders?.name ?? "Certificate Holder",
+                  title: cert.title,
+                  program: cert.program,
+                  duration: cert.internship_period,
+                  photoUrl,
+                  description: cert.description,
+                  issuedAt: cert.issued_at,
+                  expiresAt: cert.expires_at,
+                  organization: cert.organization,
+                  token: cert.verification_token,
+                });
+                toast.success("PDF downloaded");
+              } catch {
+                toast.error("PDF generation failed");
+              }
             }}
           >
             <FileText className="h-4 w-4 mr-2" aria-hidden="true" />

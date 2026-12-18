@@ -89,7 +89,7 @@ export const verifyCertificate = createServerFn({ method: "POST" })
     const { data: cert } = await supabaseAdmin
       .from("certificates")
       .select(
-        "id, certificate_number, title, cert_type, program, internship_period, description, organization, issued_at, expires_at, status, revoked_at, revocation_reason, holders(name, organization, photo_url)",
+        "id, certificate_number, title, cert_type, program, internship_period, description, organization, issued_at, expires_at, status, revoked_at, revocation_reason, certificate_photo_path, holders(name, organization, photo_url)",
       )
       .eq("verification_token", data.token)
       .maybeSingle();
@@ -127,6 +127,10 @@ export const verifyCertificate = createServerFn({ method: "POST" })
       };
     }
 
+    const photoUrl = cert.certificate_photo_path
+      ? await (await import("./enquiry-photo.server")).signCertificatePhoto(cert.certificate_photo_path).catch(() => null)
+      : holder?.photo_url ?? null;
+
     const expired = Boolean(cert.expires_at && new Date(cert.expires_at) < new Date());
     await supabaseAdmin.from("verification_logs").insert({
       certificate_id: cert.id,
@@ -140,7 +144,7 @@ export const verifyCertificate = createServerFn({ method: "POST" })
       certificate: {
         holderName: holder?.name ?? "—",
         holderOrganization: holder?.organization ?? null,
-        holderPhotoUrl: holder?.photo_url ?? null,
+        holderPhotoUrl: photoUrl,
         title: cert.title,
         type: cert.cert_type,
         program: cert.program,

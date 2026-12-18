@@ -108,13 +108,28 @@ export const getCertificate = createServerFn({ method: "POST" })
     return { certificate, logs: logs ?? [] };
   });
 
+export const getAdminCertificatePhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => idSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const { assertAdmin } = await import("./admin.server");
+    await assertAdmin(context.supabase, context.userId);
+    const { data: certificate, error } = await context.supabase.from("certificates")
+      .select("certificate_photo_path").eq("id", data.id).single();
+    if (error) throw new Error("Could not load the certificate photo.");
+    if (!certificate.certificate_photo_path) return null;
+    const { signCertificatePhoto } = await import("./enquiry-photo.server");
+    return signCertificatePhoto(certificate.certificate_photo_path);
+  });
+
 export const upsertCertificate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => certificateSchema.parse(data))
   .handler(async ({ data, context }) => {
     const m = await import("./admin.server");
     await m.assertAdmin(context.supabase, context.userId);
-    return m.saveCertificate(context.supabase, data);
+    const { id } = await m.saveCertificate(context.supabase, data);
+    return { id };
   });
 
 export const revokeCertificate = createServerFn({ method: "POST" })
@@ -255,18 +270,18 @@ export const deleteEnquiry = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const m = await import("./admin.server");
     await m.assertAdmin(context.supabase, context.userId);
-    const { error } = await context.supabase
-      .from("contact_submissions")
-      .delete()
-      .eq("id", data.id);
-    if (!error) return { ok: true as const };
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error: adminError } = await supabaseAdmin
-      .from("contact_submissions")
-      .delete()
-      .eq("id", data.id);
-    if (adminError) throw new Error(adminError.message);
+    const removeEnquiry = (db: typeof context.supabase) => db.from("contact_submissions")
+      .delete().eq("id", data.id).select("certificate_photo_path").maybeSingle();
+    let result = await removeEnquiry(context.supabase);
+    if (result.error) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      result = await removeEnquiry(supabaseAdmin);
+      if (result.error) throw new Error(result.error.message);
+    }
+    if (result.data?.certificate_photo_path) {
+      const { removeUnattachedCertificatePhoto } = await import("./enquiry-photo.server");
+      await removeUnattachedCertificatePhoto(result.data.certificate_photo_path);
+    }
     return { ok: true as const };
   });
 
@@ -520,12 +535,42 @@ export const verifyEnquiryPayment = createServerFn({ method: "POST" })
       sender_role: "admin",
       sender_name: "Nexora Verification",
       body: data.approved
-        ? `Payment verified for UTR ${enquiry.utr_number}. Next stage: Training, followed by Certification — please verify your certificate delivery email.`
+        ? `Payment verified for UTR ${enquiry.utr_number}. You can now upload your certificate photo and confirm your delivery email in My Enquiries.`
         : `Payment verification failed for UTR ${enquiry.utr_number || "submitted"}. Reason: ${failReason}`,
     });
 
     return { ok: true as const };
   });
+
+async function linkEnquiryCertificate(
+  supabase: Parameters<typeof import("./admin.server").assertAdmin>[0],
+  enquiry: Pick<import("@/integrations/supabase/types").Tables<"contact_submissions">,
+    "id" | "certificate_id" | "certificate_photo_path" | "certificate_email">,
+  certificateId: string,
+  includesPhoto = false,
+) {
+  let link = supabase
+    .from("contact_submissions")
+    .update({ certificate_id: certificateId, status: "completed", certificate_sent_at: null })
+    .eq("id", enquiry.id);
+  link = enquiry.certificate_id
+    ? link.eq("certificate_id", enquiry.certificate_id)
+    : link.is("certificate_id", null);
+  if (enquiry.certificate_photo_path) {
+    link = link.eq("certificate_photo_path", enquiry.certificate_photo_path)
+      .eq("certificate_email_verified", true);
+    link = enquiry.certificate_email
+      ? link.eq("certificate_email", enquiry.certificate_email)
+      : link.is("certificate_email", null);
+  } else {
+    link = link.is("certificate_photo_path", null);
+  }
+  if (includesPhoto) link = link.eq("payment_status", "verified");
+
+  const { data, error } = await link.select("id").maybeSingle();
+  if (error) throw new Error("Could not confirm issuance. Refresh the enquiry before trying again.");
+  return Boolean(data);
+}
 
 async function dispatchEnquiryCertificateNotification(params: {
   supabase: Parameters<typeof import("./admin.server").assertAdmin>[0];
@@ -571,7 +616,7 @@ async function dispatchEnquiryCertificateNotification(params: {
     `Program / Service: ${cert.program || enquiry.service || "Advisory & Training"}`,
     `Issued Date: ${cert.issued_at}`,
     "",
-    `Verify & Download Link: ${verifyUrl}`,
+    `Verification link: ${verifyUrl}`,
     "",
     `You can also view this credential inside My Enquiries at ${origin}/my-enquiries.`,
     "",
@@ -588,16 +633,13 @@ async function dispatchEnquiryCertificateNotification(params: {
     text: emailText,
   });
 
-  const { error: updateErr } = await supabase
-    .from("contact_submissions")
-    .update({
-      certificate_id: cert.id,
-      status: "completed",
-      ...(mailResult.sent ? { certificate_sent_at: new Date().toISOString() } : {}),
-    })
-    .eq("id", enquiry.id);
-
-  if (updateErr) throw new Error(updateErr.message);
+  if (mailResult.sent) {
+    const { error } = await supabase.from("contact_submissions")
+      .update({ certificate_sent_at: new Date().toISOString() })
+      .eq("id", enquiry.id)
+      .eq("certificate_id", cert.id);
+    if (error) console.error("Could not record certificate email delivery", error.message);
+  }
 
   await supabase.from("enquiry_messages").insert({
     enquiry_id: enquiry.id,
@@ -706,12 +748,19 @@ export const attachEnquiryCertificate = createServerFn({ method: "POST" })
       throw new Error("Selected certificate is revoked. Reinstate it first or pick another certificate.");
     }
 
+    if (enquiry.certificate_photo_path && !enquiry.certificate_email_verified) {
+      throw new Error("Ask the client to confirm their certificate delivery email in My Enquiries before linking.");
+    }
+    if (!await linkEnquiryCertificate(context.supabase, enquiry, cert.id)) {
+      throw new Error("The enquiry changed. Review the latest details before linking the certificate.");
+    }
+
     return dispatchEnquiryCertificateNotification({
       supabase: context.supabase,
       userId: context.userId,
       enquiry,
       cert,
-      actionLabel: "Attached & sent",
+      actionLabel: "Linked",
       siteOrigin: data.siteOrigin,
     });
   });
@@ -731,6 +780,16 @@ export const issueEnquiryCertificate = createServerFn({ method: "POST" })
 
     if (lookupError) throw new Error(lookupError.message);
     if (!enquiry) throw new Error("Enquiry not found.");
+
+    if (enquiry.certificate_id !== (data.expectedCertificateId ?? null)) {
+      throw new Error("The linked certificate changed. Refresh the enquiry before issuing another certificate.");
+    }
+    if (enquiry.certificate_photo_path && !enquiry.certificate_email_verified) {
+      throw new Error("Ask the client to confirm their certificate delivery email in My Enquiries before issuing.");
+    }
+    if (data.photoPath && (enquiry.payment_status !== "verified" || enquiry.certificate_photo_path !== data.photoPath)) {
+      throw new Error("The certificate photo changed or payment is no longer confirmed. Review the enquiry and try again.");
+    }
 
     const deliveryEmail = (enquiry.certificate_email || enquiry.email).trim().toLowerCase();
 
@@ -759,44 +818,24 @@ export const issueEnquiryCertificate = createServerFn({ method: "POST" })
       holderId = createdHolder.id;
     }
 
-    const today = new Date().toISOString().slice(0, 10);
-    let certRecord: {
-      id: string;
-      certificate_number: string;
-      title: string;
-      program: string | null;
-      issued_at: string;
-      verification_token: string;
-    } | null = null;
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const certificate_number = await m.nextCertificateNumber(context.supabase);
-      const { data: insertedCert, error: certErr } = await context.supabase
-        .from("certificates")
-        .insert({
-          holder_id: holderId,
-          certificate_number,
-          title: data.title,
-          cert_type: data.certType,
-          program: data.program || enquiry.service || null,
-          description: data.description || null,
-          organization: enquiry.company || COMPANY.shortName,
-          issued_at: today,
-          status: "valid",
-          verification_token: m.generateToken(),
-        })
-        .select("id, certificate_number, title, program, issued_at, verification_token")
-        .single();
-      if (!certErr && insertedCert) {
-        certRecord = insertedCert;
-        break;
-      }
-      if (certErr && !certErr.message.includes("duplicate key")) {
-        throw new Error(certErr.message);
-      }
-    }
+    const { certificate: certRecord } = await m.saveCertificate(context.supabase, {
+      holderId,
+      title: data.title,
+      certType: data.certType,
+      program: data.program ?? enquiry.service ?? "",
+      internshipPeriod: data.internshipPeriod,
+      description: data.description,
+      organization: data.organization ?? (enquiry.company || COMPANY.shortName),
+      issuedAt: data.issuedAt ?? new Date().toISOString().slice(0, 10),
+      expiresAt: data.expiresAt,
+      status: "valid",
+    }, data.photoPath ?? undefined);
+    if (!certRecord) throw new Error("Could not issue the certificate. Try again.");
 
-    if (!certRecord) {
-      throw new Error("Could not issue certificate right now. Please try again.");
+    // Link before sending mail so a competing issue or photo replacement cannot send a stale certificate.
+    if (!await linkEnquiryCertificate(context.supabase, enquiry, certRecord.id, Boolean(data.photoPath))) {
+      await context.supabase.from("certificates").delete().eq("id", certRecord.id);
+      throw new Error("The enquiry changed. Review the latest details before issuing the certificate.");
     }
 
     return dispatchEnquiryCertificateNotification({

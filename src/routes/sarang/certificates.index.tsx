@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getCertificates, revokeCertificate } from "@/lib/admin.functions";
+import { getAdminCertificatePhoto, getCertificates, revokeCertificate } from "@/lib/admin.functions";
 import {
   downloadCertificatePdf,
   downloadQrPng,
@@ -123,6 +123,10 @@ function CertificatesPage() {
         holderName: cert.holders?.name ?? 'Certificate Holder',
         title: cert.title,
         program: cert.program,
+        duration: cert.internship_period,
+        photoUrl: cert.certificate_photo_path
+          ? await getAdminCertificatePhoto({ data: { id: cert.id } })
+          : null,
         description: cert.description,
         issuedAt: cert.issued_at,
         expiresAt: cert.expires_at,

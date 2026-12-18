@@ -126,7 +126,7 @@ export async function saveHolder(supabase: Db, input: HolderInput) {
   return { id: data.id };
 }
 
-export async function saveCertificate(supabase: Db, input: CertificateInput) {
+export async function saveCertificate(supabase: Db, input: CertificateInput, photoPath?: string) {
   const payload = {
     holder_id: input.holderId,
     title: input.title,
@@ -148,10 +148,15 @@ export async function saveCertificate(supabase: Db, input: CertificateInput) {
     const certificate_number = await nextCertificateNumber(supabase);
     const { data, error } = await supabase
       .from("certificates")
-      .insert({ ...payload, certificate_number, verification_token: generateToken() })
-      .select("id")
+      .insert({
+        ...payload,
+        certificate_number,
+        verification_token: generateToken(),
+        ...(photoPath ? { certificate_photo_path: photoPath } : {}),
+      })
+      .select("id, certificate_number, title, program, issued_at, verification_token")
       .single();
-    if (!error) return { id: data.id };
+    if (!error) return { id: data.id, certificate: data };
     if (!error.message.includes("duplicate key")) throw new Error(error.message);
   }
   throw new Error("Could not allocate a unique certificate number. Please retry.");

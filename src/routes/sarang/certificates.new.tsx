@@ -4,16 +4,8 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { getHolders, upsertCertificate } from "@/lib/admin.functions";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { CertificateFields } from "@/components/admin/CertificateFields";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChevronLeft, Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -179,123 +171,7 @@ function NewCertificatePage() {
               </Popover>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              <div className="space-y-2 min-w-0">
-                <Label htmlFor="title">Certificate Title *</Label>
-                <Input
-                  id="title"
-                  placeholder="e.g. Full Stack Web Development"
-                  className="h-11 sm:h-9"
-                  value={formData.title}
-                  onChange={(e) =>
-                    setFormData({ ...formData, title: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="space-y-2 min-w-0">
-                <Label htmlFor="type">Certificate Type *</Label>
-                <Select
-                  value={formData.certType}
-                  onValueChange={(v) =>
-                    setFormData({ ...formData, certType: v })
-                  }
-                >
-                  <SelectTrigger id="type" className="h-11 sm:h-9 text-base sm:text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Completion">Completion</SelectItem>
-                    <SelectItem value="Achievement">Achievement</SelectItem>
-                    <SelectItem value="Professional">Professional</SelectItem>
-                    <SelectItem value="Participation">Participation</SelectItem>
-                    <SelectItem value="Excellence">Excellence</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              <div className="space-y-2 min-w-0">
-                <Label htmlFor="program">Program / Course (Optional)</Label>
-                <Input
-                  id="program"
-                  className="h-11 sm:h-9"
-                  value={formData.program}
-                  onChange={(e) =>
-                    setFormData({ ...formData, program: e.target.value })
-                  }
-                />
-              </div>
-
-              <div className="space-y-2 min-w-0">
-                <Label htmlFor="internshipPeriod">Internship Period (Optional)</Label>
-                <Input
-                  id="internshipPeriod"
-                  placeholder="e.g. Jan 2026 - Mar 2026"
-                  className="h-11 sm:h-9"
-                  value={formData.internshipPeriod}
-                  onChange={(e) =>
-                    setFormData({ ...formData, internshipPeriod: e.target.value })
-                  }
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2 min-w-0">
-              <Label htmlFor="desc">Description (Optional)</Label>
-              <Textarea
-                id="desc"
-                className="min-h-24"
-                value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
-                }
-              />
-            </div>
-
-            <div className="space-y-2 min-w-0">
-              <Label htmlFor="org">Issuing Organization (Optional)</Label>
-              <Input
-                id="org"
-                placeholder="e.g. Nexora Digital Solutions"
-                className="h-11 sm:h-9"
-                value={formData.organization}
-                onChange={(e) =>
-                  setFormData({ ...formData, organization: e.target.value })
-                }
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-              <div className="space-y-2 min-w-0">
-                <Label htmlFor="issued">Issue Date *</Label>
-                <Input
-                  id="issued"
-                  type="date"
-                  className="w-full min-w-0 h-11 sm:h-9"
-                  value={formData.issuedAt}
-                  onChange={(e) =>
-                    setFormData({ ...formData, issuedAt: e.target.value })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="space-y-2 min-w-0">
-                <Label htmlFor="expires">Expiry Date (Optional)</Label>
-                <Input
-                  id="expires"
-                  type="date"
-                  className="w-full min-w-0 h-11 sm:h-9"
-                  value={formData.expiresAt}
-                  onChange={(e) =>
-                    setFormData({ ...formData, expiresAt: e.target.value })
-                  }
-                />
-              </div>
-            </div>
+            <CertificateFields value={formData} onChange={setFormData} />
 
             <div className="pt-4 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
               <Button

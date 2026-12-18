@@ -151,7 +151,7 @@ function VerifyToken() {
                       <div className="flex gap-3 items-start">
                         <Calendar size={20} className="text-indigo-500 shrink-0 mt-0.5" />
                         <div>
-                          <p className="text-xs text-slate-500 font-medium uppercase tracking-wider mb-0.5">Internship Period</p>
+                          <p className="text-xs text-slate-500 font-medium uppercase tracking-wider mb-0.5">Training or internship duration</p>
                           <p className="text-slate-800 font-medium text-sm">{result.certificate.internshipPeriod}</p>
                         </div>
                       </div>

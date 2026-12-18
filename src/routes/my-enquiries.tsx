@@ -24,6 +24,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
+import { EnquiryPhotoPreview } from "@/components/EnquiryPhotoPreview";
+import {
+  CERTIFICATE_PHOTO_MAX_BYTES,
+  CERTIFICATE_PHOTO_TYPES,
+  compressCertificatePhoto,
+} from "@/lib/enquiry-photo";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { Button } from "@/components/ui/button";
@@ -41,6 +47,7 @@ import {
   sendUserEnquiryMessage,
   submitEnquiryUtr,
   updateCertificateEmail,
+  uploadEnquiryCertificatePhoto,
   type ClientEnquiryRecord,
 } from "@/lib/enquiries.functions";
 import {
@@ -65,7 +72,7 @@ export const Route = createFileRoute("/my-enquiries")({
       {
         name: "description",
         content:
-          "Track enquiry status, submit photo verification, pay qualified fees via QR & UTR, message advisors, and access issued certificates.",
+          "Track enquiries, pay fees, upload a certificate photo, and access issued certificates.",
       },
     ],
   }),
@@ -184,7 +191,7 @@ function MyEnquiriesPage() {
                 Client Enquiry Workspace
               </h1>
               <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-                Sign in with your email and password to view status updates, complete photo verification, pay qualified program fees, and track certification.
+                Sign in with your email and password to track your enquiries, pay program fees, and upload a certificate photo after payment.
               </p>
               <div className="mt-6 flex flex-col justify-center gap-2.5 sm:flex-row">
                 <Button asChild className="h-11 rounded-lg px-6 font-semibold">
@@ -469,24 +476,38 @@ function ActiveEnquiryDetail({
 
   const emailSuggestion = useMemo(() => getSuggestedEmailCorrection(certEmail), [certEmail]);
 
-  const photoMailSubject = encodeURIComponent(
-    `Passport Photo Verification — ${enquiry.name} (${enquiry.course_name || enquiry.service || "Startup Guide"})`,
-  );
-  const photoMailBody = encodeURIComponent(
-    [
-      "Hello Nexora Team,",
-      "",
-      "Please find attached my passport-size photograph for my enquiry verification.",
-      "",
-      `Name: ${enquiry.name}`,
-      `Email: ${enquiry.email}`,
-      ...(enquiry.course_name ? [`Course: ${enquiry.course_name}`] : []),
-      ...(enquiry.branch_name ? [`Branch: ${enquiry.branch_name}`] : []),
-      `Service: ${enquiry.service || "General Enquiry"}`,
-      `Reference ID: ${enquiry.id.slice(0, 8).toUpperCase()}`,
-    ].join("\n"),
-  );
-  const photoMailtoHref = `mailto:${COMPANY.email}?subject=${photoMailSubject}&body=${photoMailBody}`;
+  const [savingPhoto, setSavingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoUploaded, setPhotoUploaded] = useState(false);
+
+  async function handlePhotoUpload(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!photo) return;
+    setPhotoError("");
+    if (!CERTIFICATE_PHOTO_TYPES.includes(photo.type) || photo.size === 0 || photo.size > CERTIFICATE_PHOTO_MAX_BYTES) {
+      setPhotoError("Choose a JPG or PNG image up to 5 MB.");
+      return;
+    }
+
+    const form = event.currentTarget;
+    const data = new FormData();
+    data.set("enquiryId", enquiry.id);
+    setSavingPhoto(true);
+    try {
+      data.set("photo", await compressCertificatePhoto(photo), "certificate-photo.jpg");
+      await uploadEnquiryCertificatePhoto({ data });
+      form.reset();
+      setPhoto(null);
+      setPhotoUploaded(true);
+      toast.success("Certificate photo uploaded.");
+      await onUpdated();
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : "Could not upload the photo. Try again.");
+    } finally {
+      setSavingPhoto(false);
+    }
+  }
 
   async function handleCopy(text: string, label: string) {
     try {
@@ -649,16 +670,8 @@ function ActiveEnquiryDetail({
       <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            {!(hasPayment || isVerified) ? (
-              <Camera className="h-4 w-4 text-primary" aria-hidden="true" />
-            ) : (
-              <QrCode className="h-4 w-4 text-primary" aria-hidden="true" />
-            )}
-            <h3 className="text-base font-semibold text-foreground">
-              {!(hasPayment || isVerified)
-                ? "Photo Submission & Verification Status"
-                : "Fee Payment & UTR Verification"}
-            </h3>
+            <QrCode className="h-4 w-4 text-primary" aria-hidden="true" />
+            <h3 className="text-base font-semibold text-foreground">Fee payment</h3>
           </div>
           <span
             className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${TONE_BADGE_CLASSES[paymentMeta.tone]}`}
@@ -698,37 +711,10 @@ function ActiveEnquiryDetail({
           </div>
         ) : !hasPayment ? (
           <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50/70 p-4 text-sm">
-            <p className="font-semibold text-amber-950">
-              Your status is currently pending review
-            </p>
+            <p className="font-semibold text-amber-950">Enquiry under review</p>
             <p className="mt-1.5 leading-relaxed text-amber-900">
-              Please send your recent photograph to our official email address (
-              <a
-                href={photoMailtoHref}
-                className="break-all font-mono font-semibold underline hover:text-amber-950 sm:break-normal"
-              >
-                {COMPANY.email}
-              </a>
-              ) with your reference ID <code className="font-mono font-semibold">{enquiry.id.slice(0, 8).toUpperCase()}</code>, and recheck this page in a few minutes to a few hours. Once your details are verified, your payment QR code will unlock here.
+              Your payment QR code will appear here once your enquiry is approved.
             </p>
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5">
-              <Button asChild size="sm" className="min-h-[44px] w-full rounded-lg px-4 font-semibold sm:h-10 sm:min-h-0 sm:w-auto">
-                <a href={photoMailtoHref}>
-                  <Mail className="mr-1.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  Send Photo via Email
-                </a>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleCopy(COMPANY.email, "Official Email")}
-                className="min-h-[44px] w-full rounded-lg bg-white px-3.5 font-medium sm:h-10 sm:min-h-0 sm:w-auto"
-              >
-                <Copy className="mr-1.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Copy Email Address
-              </Button>
-            </div>
           </div>
         ) : (
           <div className="mt-4 space-y-4">
@@ -874,13 +860,77 @@ function ActiveEnquiryDetail({
         )}
       </section>
 
+      <section className="space-y-3 rounded-xl border border-border bg-card p-5 sm:p-6">
+        <div className="flex items-center gap-2">
+          <Camera className="h-4 w-4 text-primary" aria-hidden="true" />
+          <h3 className="text-base font-semibold">Certificate photo</h3>
+        </div>
+
+        {enquiry.certificate_photo_path && (
+          <div className="flex flex-wrap items-center gap-3">
+            <EnquiryPhotoPreview enquiryId={enquiry.id} path={enquiry.certificate_photo_path} />
+            <p className="text-sm font-medium">Photo uploaded</p>
+          </div>
+        )}
+
+        {(enquiry.certificate_photo_path || photoUploaded) && !enquiry.certificate_id && (
+          <div className="space-y-1 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-950" role="status">
+            {enquiry.certificate_email_verified ? (
+              <>
+                <p>
+                  After you complete training, we’ll email your certificate to your verified address{" "}
+                  <strong className="break-all">{enquiry.certificate_email || enquiry.email}</strong>.
+                </p>
+                <p>Check your inbox, Spam, Archive, and Promotions for email updates.</p>
+              </>
+            ) : (
+              <p>Confirm your certificate delivery email below so we can send your certificate after training.</p>
+            )}
+          </div>
+        )}
+
+        {enquiry.certificate_id ? (
+          <p className="text-sm text-muted-foreground">Photo uploads close when the certificate is issued.</p>
+        ) : isVerified ? (
+          <form onSubmit={handlePhotoUpload} className="space-y-3">
+            <p id="certificate-photo-help" className="text-sm text-muted-foreground">
+              Choose a JPG or PNG headshot up to 5 MB. We’ll compress it before upload. If included, it will appear on your certificate and its verification page.
+            </p>
+            <div className="grid gap-2 sm:max-w-md">
+              <Label htmlFor="enquiry-certificate-photo">
+                {enquiry.certificate_photo_path ? "Choose a replacement photo" : "Choose a photo"}
+              </Label>
+              <Input
+                id="enquiry-certificate-photo"
+                type="file"
+                accept=".jpg,.jpeg,.png"
+                aria-describedby={photoError ? "certificate-photo-help certificate-photo-error" : "certificate-photo-help"}
+                aria-invalid={Boolean(photoError)}
+                onChange={(event) => {
+                  setPhoto(event.target.files?.[0] ?? null);
+                  setPhotoError("");
+                }}
+                disabled={savingPhoto}
+                className="h-auto min-h-11 py-2"
+              />
+              {photoError && <p id="certificate-photo-error" role="alert" className="text-sm text-destructive">{photoError}</p>}
+            </div>
+            <Button type="submit" disabled={!photo || savingPhoto} className="min-h-11 w-full sm:w-auto">
+              {savingPhoto ? "Preparing and uploading…" : enquiry.certificate_photo_path ? "Replace photo" : "Upload photo"}
+            </Button>
+          </form>
+        ) : (
+          <p className="text-sm text-muted-foreground">You can upload a photo here after your payment is confirmed.</p>
+        )}
+      </section>
+
       {/* 3. Certificate Delivery Email & Issued Credential */}
       <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Mail className="h-4 w-4 text-primary" aria-hidden="true" />
             <h3 className="text-base font-semibold text-foreground">
-              Certificate Delivery Email &amp; Credential
+              Certificate delivery
             </h3>
           </div>
           <span
@@ -891,12 +941,12 @@ function ActiveEnquiryDetail({
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            {enquiry.certificate_email_verified ? "Double-Verified" : "Verify Email Twice"}
+            {enquiry.certificate_email_verified ? "Email confirmed" : "Confirm email"}
           </span>
         </div>
 
         <p className="mt-1.5 text-sm text-muted-foreground">
-          Enter your email address twice so your certificate goes to the exact verified inbox after Training completes.
+          Enter your email address twice to confirm where we should send your certificate.
         </p>
 
         <form onSubmit={handleVerifyCertEmail} className="mt-4 grid gap-4 sm:grid-cols-2">

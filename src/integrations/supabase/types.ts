@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       certificates: {
         Row: {
+          certificate_photo_path: string | null
           cert_type: string
           certificate_number: string
           created_at: string
@@ -36,6 +37,7 @@ export type Database = {
           verification_token: string
         }
         Insert: {
+          certificate_photo_path?: string | null
           cert_type?: string
           certificate_number: string
           created_at?: string
@@ -56,6 +58,7 @@ export type Database = {
           verification_token: string
         }
         Update: {
+          certificate_photo_path?: string | null
           cert_type?: string
           certificate_number?: string
           created_at?: string
@@ -87,6 +90,7 @@ export type Database = {
       }
       contact_submissions: {
         Row: {
+          certificate_photo_path: string | null
           branch_name?: string | null
           budget: string | null
           certificate_email: string | null
@@ -117,6 +121,7 @@ export type Database = {
           utr_submitted_at: string | null
         }
         Insert: {
+          certificate_photo_path?: string | null
           branch_name?: string | null
           budget?: string | null
           certificate_email?: string | null
@@ -147,6 +152,7 @@ export type Database = {
           utr_submitted_at?: string | null
         }
         Update: {
+          certificate_photo_path?: string | null
           branch_name?: string | null
           budget?: string | null
           certificate_email?: string | null
